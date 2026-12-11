@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Семейное древо</title>
+<meta name="claude:search" content="Приложение семейного древа в стиле iOS: семьи, граф родственных связей как в Obsidian, ближайшие дни рождения и настройки с вложенными разделами. Данные импортируются из Excel и выгружаются в Excel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Древо">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<!-- Для Android положи xlsx.full.min.js рядом (assets). Если файла нет — пробуем CDN -->
+<script>
+window.addEventListener('error',function(e){var d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#FF3B30;color:#fff;padding:10px 12px;border-radius:10px;font:13px system-ui;word-break:break-word';d.textContent='Ошибка: '+(e.message||'неизвестно')+(e.lineno?' (строка '+e.lineno+')':'');document.body&&document.body.appendChild(d)});
+(function(){function L(u,f){var s=document.createElement('script');s.src=u;s.async=true;if(f)s.onerror=f;document.head.appendChild(s)}L('xlsx.full.min.js',function(){L('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js')})})();
+</script>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#000;--sep:rgba(60,60,67,.22);--mut:rgba(60,60,67,.6);--fill:rgba(118,118,128,.12);--fill2:rgba(120,120,128,.32);--segon:#fff;--bar:rgba(249,249,249,.88);--acc:#007AFF;--m:#5AA9F5;--f:#F58BB0;--o:#8E8E93;--line:#8e8e93}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--fg:#fff;--sep:rgba(84,84,88,.6);--mut:rgba(235,235,245,.6);--fill:rgba(118,118,128,.24);--segon:#636366;--bar:rgba(30,30,30,.88)}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--fg:#fff;--sep:rgba(84,84,88,.6);--mut:rgba(235,235,245,.6);--fill:rgba(118,118,128,.24);--segon:#636366;--bar:rgba(30,30,30,.88)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,'SF Pro Text',system-ui,Roboto,sans-serif;font-size:17px;overflow:hidden}
+input,select,textarea,button{font:inherit;color:var(--fg)}
+.view{display:none;position:fixed;top:0;left:0;right:0;bottom:0;overflow:auto;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+body.nobar .view{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.view.on{display:block;animation:fi .2s ease}
+@keyframes fi{from{opacity:0}}
+@keyframes up{from{transform:translateY(36px);opacity:.6}}
+.rw:active{background:var(--fill)}
+.fr .ch,.fr .v{width:auto}
+#gcard{position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:20px;box-shadow:0 8px 28px rgba(0,0,0,.25),0 0 0 .5px var(--sep);padding:10px 12px;z-index:9;display:none;max-width:460px;margin:0 auto}
+#pick{position:fixed;left:0;right:0;bottom:0;top:7%;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.3);z-index:30;display:none;overflow:auto;padding:6px 0 24px;animation:up .26s cubic-bezier(.2,.8,.2,1)}
+.empty{text-align:center;padding:48px 32px;color:var(--mut)}.empty b{display:block;color:var(--fg);font-size:20px;margin:10px 0 4px}.empty p{margin:0}
+.eic{width:72px;height:72px;border-radius:50%;background:var(--fill);margin:0 auto;display:flex;align-items:center;justify-content:center;color:var(--acc)}
+.h{font-size:34px;font-weight:700;letter-spacing:-.4px;padding:14px 20px 6px;padding-top:max(14px,env(safe-area-inset-top))}
+.sn{padding:max(10px,env(safe-area-inset-top)) 8px 0}.sn+.h{padding-top:2px}
+.grp{background:var(--card);border-radius:12px;margin:8px 16px;overflow:hidden}
+.rw,.fr{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:46px;position:relative;cursor:pointer}
+.rw+.rw::before,.fr+.fr::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.rw .t{flex:1;min-width:0}.s,.fn{font-size:13px;color:var(--mut)}.v{color:var(--mut)}
+.fn{margin:6px 32px 0}.sec{font-size:13px;color:var(--mut);text-transform:uppercase;margin:22px 32px 0}
+.ic{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:14px;flex:none}
+.av.sq{border-radius:10px}
+.ch{color:var(--mut);opacity:.6;display:flex}
+.tg{width:51px;height:31px;border-radius:16px;background:var(--fill2);position:relative;flex:none;transition:.2s}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0004;transition:.2s}
+.tg.on{background:#34C759}.tg.on::after{transform:translateX(20px)}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:8px 16px}
+.seg button{flex:1;border:0;background:none;border-radius:7px;padding:7px 4px;font-size:14px}
+.seg button.on{background:var(--segon);font-weight:600;box-shadow:0 1px 3px #0003}
+.tb{border:0;background:none;color:var(--acc);font-size:17px;padding:6px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:2px}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:600;margin:8px 0;cursor:pointer}
+.btn.g{background:var(--card);color:var(--acc)}
+.fr span{flex:none;width:96px}.fr input,.fr select{flex:1;min-width:0;border:0;background:none;text-align:right;text-align-last:right;padding:8px 0;outline:0;border-radius:0;appearance:none;-webkit-appearance:none}
+.fr input::placeholder{color:var(--mut)}
+.grp textarea{width:100%;border:0;background:none;padding:12px 16px;outline:0;resize:none}
+.sws{display:flex;gap:12px;flex-wrap:wrap;padding:12px 16px}
+.sw{width:32px;height:32px;border-radius:50%;padding:0;border:0;box-shadow:0 0 0 2px var(--card),0 0 0 4px transparent;cursor:pointer}
+.sw.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--fg)}
+  .pr{display:flex;align-items:center;gap:8px;padding:6px 0}
+.nest{border-left:1.5px solid var(--sep);margin-left:12px;padding-left:8px}
+#tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(348px,calc(100% - 20px));height:60px;border-radius:30px;background:var(--bar);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 8px 28px rgba(0,0,0,.22),0 0 0 .5px var(--sep);display:flex;align-items:center;justify-content:space-between;padding:0 7px;z-index:10;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+body.nobar #tabs{transform:translate(-50%,130px);opacity:0;pointer-events:none}
+#tabs button{border:0;background:none;color:var(--mut);width:46px;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:background .2s,color .2s}
+#tabs button.on{background:var(--fill);color:var(--acc);width:auto;padding:0 14px;gap:6px}
+.tl{display:none;font-size:13px;font-weight:600;white-space:nowrap}#tabs button.on .tl{display:inline}
+#tabs .plus{width:56px}#tabs .plus span{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#gbar{position:absolute;top:0;left:0;right:0;padding:8px 12px;padding-top:max(10px,env(safe-area-inset-top));z-index:5;pointer-events:none}
+#gbar>*{pointer-events:auto}
+#q{height:42px;border-radius:21px;padding:0 18px;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 2px 14px rgba(0,0,0,.18)}
+#chips .chip{background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#chips .chip.on{background:var(--acc);color:#fff}
+.sf,#q{width:100%;border:0;background:var(--fill);border-radius:10px;padding:8px 12px;outline:0;font-size:16px}
+.gb{flex:none;width:42px;height:42px;border:0;border-radius:50%;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 2px 14px rgba(0,0,0,.18);color:var(--acc);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#gpop{position:absolute;right:12px;top:100%;margin-top:6px;width:min(300px,calc(100% - 24px));background:var(--card);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none;padding:4px 0 6px;z-index:7;max-height:70vh;overflow:auto}
+#chips{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+.chip{flex:none;border:0;border-radius:16px;padding:6px 13px;font-size:14px;background:var(--fill);cursor:pointer}
+.chip.on{background:var(--acc);color:#fff}
+#bd{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:15}
+#sheet,#panel{position:fixed;left:0;right:0;bottom:0;max-height:90%;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.25);padding:6px 0 max(20px,env(safe-area-inset-bottom));display:none;z-index:20;animation:up .26s cubic-bezier(.2,.8,.2,1)}
+#sheet{padding-left:0}.pad{padding:0 16px}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--fill2);margin:2px auto 4px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 6px}
+.nav b{font-weight:600}.nl,.nr{width:84px}.nr{text-align:right}.nl{text-align:left}
+#msg{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(40,40,40,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;display:none;z-index:40;max-width:88%;text-align:center}
+</style>
+</head>
+<body>
+<div id="v-projects" class="view"></div>
+<div id="v-graph" class="view">
+  <canvas id="cv"></canvas>
+  <div id="gbar"><div style="display:flex;gap:8px"><input id="q" type="search" placeholder="Поиск по имени" style="flex:1;min-width:0"><button class="gb" id="gm" onclick="setMode(gmode==='life'?'graph':'life')" aria-label="Линии жизни"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h9M8 12h12M6 17h8"/></svg></button><button class="gb" onclick="gpop(true)" aria-label="Настройки графа"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div><div id="chips"></div><div id="gpop"></div></div>
+</div>
+<div id="v-stats" class="view"></div>
+<div id="v-settings" class="view"></div>
+
+<div id="tabs"></div>
+<input id="file" type="file" accept=".xlsx,.xls" hidden>
+<input id="mdfile" type="file" multiple hidden>
+<input id="mddir" type="file" webkitdirectory multiple hidden>
+<div id="bd" onclick="closeS();closeP()"></div>
+<div id="sheet"></div>
+<div id="msg"></div>
+<div id="gcard"></div>
+<div id="pick"></div>
+
+<div id="panel">
+  <div class="grab"></div>
+  <div class="nav"><span class="nl"><button class="tb" id="cx" onclick="backP()">Отмена</button></span><b>Профиль</b><span class="nr"><button class="tb" id="ok" style="font-weight:600">Готово</button></span></div>
+  <div id="pview"><div id="pbody"></div><div id="prels"></div></div>
+  <div id="pedit" style="display:none">
+  <div id="phd"></div>
+  <div class="grp">
+    <div class="fr" onclick="$('pfile').click()"><span>Фото</span><span class="v" style="flex:1;width:auto;text-align:right">Выбрать…</span><span class="ch" data-chev></span></div>
+    <div class="fr" id="phdel" style="color:#FF3B30" onclick="phRemove()"><span style="width:auto">Убрать фото</span></div>
+    <label class="fr"><span>Фамилия</span><input id="surname"></label>
+    <label class="fr"><span>Имя</span><input id="first"></label>
+    <label class="fr"><span>Отчество</span><input id="patr"></label>
+    <label class="fr"><span>Пол</span><select id="gender"><option value="">Не указан</option><option value="м">Мужской</option><option value="ж">Женский</option></select></label>
+    <label class="fr"><span>Семья</span><select id="project"></select></label>
+  </div>
+  <div class="grp">
+    <label class="fr"><span>Рождение</span><input id="birth" placeholder="ДД.ММ.ГГГГ или 1950-е"></label>
+    <label class="fr"><span>Смерть</span><input id="death" placeholder="ДД.ММ.ГГГГ"></label>
+    <label class="fr"><span>Город</span><input id="city"></label>
+    <label class="fr"><span>Телефон</span><input id="phone" type="tel"></label>
+  </div>
+  <div class="sec">Родственные связи</div>
+  <div class="grp">
+    <div class="fr" onclick="pickRel('father')"><span>Папа</span><span class="v" id="vfather" style="flex:1;width:auto;text-align:right"></span><span class="ch" data-chev></span></div>
+    <div class="fr" onclick="pickRel('mother')"><span>Мама</span><span class="v" id="vmother" style="flex:1;width:auto;text-align:right"></span><span class="ch" data-chev></span></div>
+    <div class="fr" onclick="pickRel('spouse')"><span>Супруг(а)</span><span class="v" id="vspouse" style="flex:1;width:auto;text-align:right"></span><span class="ch" data-chev></span></div>
+  </div>
+  <div hidden><select id="father"></select><select id="mother"></select><select id="spouse"></select><input id="pfile" type="file" accept="image/*"></div>
+  <div class="fn">Папа — только мужчина, мама — только женщина. Семья — мужчина и женщина.</div>
+  <div class="sec">Биография</div>
+  <div class="grp"><textarea id="bio" rows="5" placeholder="Где родился, чем занимался, главные события жизни"></textarea></div>
+  <div class="sec">Образование</div>
+  <div class="grp"><textarea id="edu" rows="2" placeholder="Школа, вуз, специальность, годы"></textarea></div>
+  <div class="sec">Заметки</div>
+  <div class="grp"><textarea id="notes" rows="3"></textarea></div>
+  <div class="grp">
+    <div class="rw" id="child" style="color:var(--acc)">Добавить ребёнка</div>
+    <div class="rw" id="del" style="color:#FF3B30">Удалить человека</div>
+  </div>
+  </div>
+</div>
+
+<script>
+const F=['id','name','gender','birth','death','father','mother','spouse','phone','city','notes','project','bio','edu'];
+const H=['ID','ФИО','Пол','Рождение','Смерть','Папа (ID)','Мама (ID)','Супруг(а) (ID)','Телефон','Город','Заметки','Семья','Биография','Образование','Фото','Фамилия','Имя','Отчество'];
+const PAL=['#007AFF','#34C759','#FF9500','#AF52DE','#FF2D55','#5AC8FA','#FFCC00','#8E8E93'];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=(p,s=24,w=1.8)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I={
+ fam:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.3c2.8.2 4.5 2.4 4.5 5"/>',
+ graph:'<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 8.4l2.6 7.3M15.8 8.4l-2.6 7.3M8.5 7h7"/>',
+ cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+ set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',stat:'<path d="M5 20V11M12 20V5M19 20v-7"/>',look:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+ data:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chev:'<path d="M9 6l6 6-6 6"/>',check:'<path d="M5 12l5 5 9-10"/>',back:'<path d="M15 5l-7 7 7 7"/>',
+ up:'<path d="M12 16V5M7 9l5-5 5 5M5 19h14"/>',down:'<path d="M12 4v11M7 11l5 5 5-5M5 19h14"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'};
+const chev=`<span class="ch">${svg(I.chev,18,2.5)}</span>`;
+document.querySelectorAll('[data-chev]').forEach(e=>e.innerHTML=svg(I.chev,18,2.5));
+$('tabs').innerHTML=[['projects','fam','Семьи'],['graph','graph','Граф'],['plus'],['stats','stat','Статистика'],['settings','set','Настройки']].map(([id,ic,l])=>
+  id==='plus'?`<button class="plus" onclick="plus()" aria-label="Добавить"><span>${svg(I.plus,26,2.4)}</span></button>`:`<button id="t-${id}" onclick="go('${id}')" aria-label="${l}" title="${l}">${svg(I[ic],26)}<span class="tl">${l}</span></button>`).join('');
+
+let people=[],projects=[],S={theme:'auto',acc:PAL[0],color:'mono',always:false,links:true,size:1,horizon:60,fview:'list',nameFmt:'ifo'};
+let pos={},cur=null,k=1,tx=0,ty=0,alpha=1,query='',delArm=false,tab='projects',gp='',npc=PAL[0],C={},spage='',fp=null,FQ='',FS='age',PH=[],ST='num',SP='';
+
+const F2=[...F,'surname','first','patr'];
+const mk=o=>{const p={};F2.forEach(f=>p[f]=o[f]==null?'':String(o[f]).trim());return p};
+const byId=id=>id&&people.find(p=>p.id===id);
+const nextId=()=>String(people.reduce((m,p)=>Math.max(m,parseInt(p.id)||0),0)+1);
+const projColor=n=>(projects.find(p=>p.name===n)||{}).color||'#8E8E93';
+const cnt=n=>people.filter(p=>p.project===n).length;
+const vis=p=>!gp||p.project===gp;
+const GC={'м':'#5AA9F5','ж':'#F58BB0'};
+const pcol=p=>p.project?projColor(p.project):GC[p.gender]||'#8E8E93';
+const ini=t=>String(t).trim().split(/\s+/).slice(0,2).map(w=>(w[0]||'')).join('').toUpperCase()||'?';
+const ava=(t,c,sq)=>`<span class="av${sq?' sq':''}" style="background:${c}">${esc(ini(t))}</span>`;
+function toast(t,a){const m=$('msg');m.textContent=t;if(a){const b=document.createElement('button');b.textContent=a;b.style.cssText='margin-left:12px;background:none;border:0;color:#5AC8FA;font:inherit;font-weight:600;cursor:pointer';b.onclick=undo;m.appendChild(b)}m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',a?7000:3000)}
+function ls(k,v){try{if(v===undefined){const s=localStorage.getItem(k);return s?JSON.parse(s):null}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function save(){LD=null;ls('fam',people);ls('famP',projects);ls('famS',S)}
+function syncProj(){people.forEach(p=>{if(p.project&&!projects.some(x=>x.name===p.project))projects.push({name:p.project,color:PAL[projects.length%PAL.length]})})}
+function sanitize(){let n=0;people.forEach(p=>{const f=byId(p.father),m=byId(p.mother),s=byId(p.spouse);
+  if(f&&f.gender==='ж'){p.father='';n++}if(m&&m.gender==='м'){p.mother='';n++}
+  if(s&&s.gender&&p.gender&&s.gender===p.gender){p.spouse='';n++}});return n}
+function check(p){
+  if(p.gender==='м'){const c=people.find(x=>x.mother===p.id);if(c)return `Нельзя: этот человек указан мамой у «${c.name}»`}
+  if(p.gender==='ж'){const c=people.find(x=>x.father===p.id);if(c)return `Нельзя: этот человек указан папой у «${c.name}»`}
+  const f=byId(p.father),m=byId(p.mother),s=byId(p.spouse);
+  if(f&&f.gender==='ж')return 'Папой может быть только мужчина';
+  if(m&&m.gender==='м')return 'Мамой может быть только женщина';
+  if(s&&s.gender&&p.gender&&s.gender===p.gender)return 'Семья — только мужчина и женщина';
+  return ''}
+function load(){
+  const s=ls('famS');if(s)Object.assign(S,s);if(!S.v){S.v=2;S.color='mono'}if(!S.nameFmt)S.nameFmt='ifo';
+  const a=ls('fam');if(a){people=a.map(mk);projects=ls('famP')||[];syncProj();sanitize();return}
+  people=[];projects=[];
+}
+function applyTheme(){document.documentElement.dataset.theme=S.theme;document.documentElement.style.setProperty('--acc',S.acc)}
+
+/* ---------- вкладки ---------- */
+const TABS=['projects','graph','stats','settings'];
+function go(t){if(t==='projects'&&tab==='projects')fp=null;tab=t;TABS.forEach(x=>{$('v-'+x).classList.toggle('on',x===t);$('t-'+x).classList.toggle('on',x===t)});closeP();closeS();render()}
+function bar(){document.body.classList.toggle('nobar',(tab==='projects'&&fp!==null)||(tab==='settings'&&!!spage))}
+function render(){bar();gcardUpd();if(tab==='projects')rFam();else if(tab==='graph')rChips();else if(tab==='stats')rStats();else rSettings()}
+
+/* ---------- семьи ---------- */
+var GQ='';
+function famRoot(){const none=people.filter(p=>!p.project).length;
+  const row=(i,n,c,k)=>`<div class="rw" onclick="fp=${i};FQ='';rFam()">${ava(n,c,true)}<div class="t"><div>${esc(n)}</div><div class="s">${k} чел.</div></div>${chev}</div>`;
+  if(!projects.length&&!none)return `<div class="empty"><div class="eic">${svg(I.fam,34,1.6)}</div><b>Добро пожаловать</b><p>Начни с пустой базы или загрузи готовую таблицу Excel.</p><div style="max-width:300px;margin:20px auto 0"><button class="btn" onclick="newFamUI()">Создать первую семью</button><button class="btn g" onclick="$('file').click()">Загрузить Excel</button><button class="btn g" onclick="$('mdfile').click()">Импорт из Obsidian</button><button class="btn g" onclick="loadDemo()">Посмотреть пример</button></div></div>`;
+  const top=(S.demo?demoBanner():'')+bkHTML()+bdCard();
+  return top+(top?'<div class="sec" style="margin-top:6px">Семьи</div>':'')+'<div class="grp">'+projects.map((p,i)=>row(i,p.name,p.color,cnt(p.name))).join('')+(none?row(-1,'Без семьи','#8E8E93',none):'')+'</div><div class="fn">Семья — это ветка рода: по фамилии, по линии или как удобно. Человека можно отнести к одной семье.</div>'}
+function gres(){const q=GQ.trim().toLowerCase(),A=people.filter(p=>matchP(p,q)).sort(byYear),L=A.slice(0,50);
+  return L.length?'<div class="grp">'+L.map(x=>`<div class="rw" onclick="openP('${x.id}')">${pav(x)}<div class="t">${esc(x.name||'?')}<div class="s">${esc([x.project,life(x)!=='—'?life(x):''].filter(Boolean).join(' · ')||'—')}</div></div>${chev}</div>`).join('')+'</div>'+(A.length>50?'<div class="fn">Показаны первые 50 из '+A.length+'</div>':''):'<div class="empty"><p>Никого не нашлось</p></div>'}
+function rFam(){bar();if(fp!==null){famPage();return}
+  $('v-projects').innerHTML='<div class="h">Семьи</div>'+(people.length?`<div class="pad" style="margin:2px 0 6px"><input class="sf" type="search" placeholder="Найти человека" value="${esc(GQ)}" oninput="GQ=this.value;$('fres').innerHTML=GQ.trim()?gres():famRoot()"></div>`:'')+'<div id="fres">'+(GQ.trim()?gres():famRoot())+'</div>'}
+const nav=(t,l='',r='Закрыть')=>`<div class="grab"></div><div class="nav"><span class="nl">${l}</span><b>${t}</b><span class="nr"><button class="tb" onclick="closeS()">${r}</button></span></div>`;
+function swatches(fn,sel){return '<div class="sws">'+PAL.map(c=>`<button class="sw${c===sel?' sel':''}" data-c="${c}" style="background:${c}" onclick="${fn}('${c}')"></button>`).join('')+'</div>'}
+function setNpc(c){npc=c;document.querySelectorAll('#sheet .sw').forEach(b=>b.classList.toggle('sel',b.dataset.c===c))}
+function members(list){return '<div class="grp">'+(list.map(x=>`<div class="rw" onclick="closeS();openP('${x.id}')">${pav(x)}<div class="t">${esc(x.name||'?')}<div class="s">${esc(fmtD(x.birth))}</div></div>${chev}</div>`).join('')||'<div class="rw"><div class="t s">Пока никого</div></div>')+'</div>'}
+function famDetail(i){
+  if(i<0){openS(nav('Без семьи')+members(people.filter(p=>!p.project)));return}
+  const p=projects[i];npc=p.color;
+  openS(nav(esc(p.name))+`<div class="grp"><label class="fr"><span>Название</span><input id="rn" value="${esc(p.name)}"></label></div>${swatches('setNpc',p.color)}
+  <div class="pad"><button class="btn" onclick="saveFam(${i})">Сохранить</button>
+  <button class="btn g" onclick="gp=projects[${i}].name;go('graph')">Показать на графе</button>
+  <button class="btn g" onclick="assignUI(${i})">Добавить людей</button></div>
+  
+  <div class="grp"><div class="rw" id="dp" style="color:#FF3B30;justify-content:center" onclick="delFam(${i})">Удалить семью</div></div>`);
+}
+function saveFam(i){const nm=$('rn').value.trim(),old=projects[i].name;if(!nm)return;
+  if(nm!==old&&projects.some(x=>x.name===nm)){toast('Такая семья уже есть');return}
+  people.forEach(p=>{if(p.project===old)p.project=nm});if(gp===old)gp=nm;
+  projects[i]={name:nm,color:npc};save();closeS();render()}
+function delFam(i){const b=$('dp');if(!b.dataset.a){b.dataset.a=1;b.textContent='Точно удалить? Люди останутся';return}
+  snap();const n=projects[i].name;people.forEach(p=>{if(p.project===n)p.project=''});if(gp===n)gp='';fp=null;projects.splice(i,1);save();closeS();render();toast('Семья удалена','Отменить')}
+
+/* ---------- плюс ---------- */
+function plus(){const r=(c,ic,t,s,fn)=>`<div class="rw" onclick="${fn}"><span class="ic" style="background:${c}">${svg(I[ic],18,2)}</span><div class="t">${t}<div class="s">${s}</div></div>${chev}</div>`;
+  openS(nav('Добавить')+'<div class="grp">'+r('#34C759','folder','Новая семья','Ветка рода: Петровы, Смирновы…','newFamUI()')+r('#007AFF','user','Новый человек','Открыть пустой профиль',"closeS();addPerson('')")+
+   (projects.length?r('#FF9500','fam','Добавить людей в семью','Выбрать из уже внесённых','pickFam()'):'')+'</div>')}
+function newFamUI(f){window.NF=!!f;npc=PAL[projects.length%PAL.length];
+  openS(nav('Новая семья')+`<div class="grp"><label class="fr"><span>Название</span><input id="np" placeholder="Например: Петровы"></label></div>${swatches('setNpc',npc)}<div class="pad"><button class="btn" onclick="createFam()">Создать</button></div>`);$('np').focus()}
+function createFam(){const nm=$('np').value.trim();if(!nm)return;
+  if(projects.some(x=>x.name===nm)){toast('Такая семья уже есть');return}
+  S.demo=0;projects.push({name:nm,color:npc});if(window.NF){people.forEach(p=>{if(!p.project)p.project=nm});window.NF=false;fp=null}save();assignUI(projects.length-1)}
+function pickFam(){openS(nav('В какую семью?')+'<div class="grp">'+projects.map((p,i)=>`<div class="rw" onclick="assignUI(${i})">${ava(p.name,p.color,true)}<div class="t">${esc(p.name)}</div>${chev}</div>`).join('')+'</div>')}
+function assignUI(i){const p=projects[i];
+  openS(nav('«'+esc(p.name)+'»','','Отмена')+'<div class="fn" style="margin-bottom:6px">Отметь тех, кто относится к этой семье</div><div class="grp">'+
+  ([...people].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(x=>`<label class="rw">${pav(x)}<div class="t">${esc(x.name||'?')}<div class="s">${esc(x.project&&x.project!==p.name?x.project:'')}</div></div><input type="checkbox" data-id="${x.id}" style="width:22px;height:22px;accent-color:var(--acc)" ${x.project===p.name?'checked':''}></label>`).join('')||'<div class="rw"><div class="t s">Людей ещё нет</div></div>')+
+  `</div><div class="pad"><button class="btn" onclick="applyAssign(${i})">Готово</button><button class="btn g" onclick="closeS();addPerson(projects[${i}].name)">Новый человек в эту семью</button></div>`)}
+function applyAssign(i){const n=projects[i].name;
+  document.querySelectorAll('#sheet input[type=checkbox]').forEach(c=>{const x=byId(c.dataset.id);if(!x)return;if(c.checked)x.project=n;else if(x.project===n)x.project=''});
+  save();closeS();alpha=1;render();toast('Семья обновлена')}
+function openS(h){closeP();$('sheet').innerHTML=h;$('sheet').scrollTop=0;$('sheet').style.display='block';$('bd').style.display='block'}
+function closeS(){$('sheet').style.display='none';if($('panel').style.display!=='block')$('bd').style.display='none'}
+
+/* ---------- даты ---------- */
+function bday(s){let m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);if(m)return{d:+m[1],m:+m[2],y:+m[3]};m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?{d:+m[3],m:+m[2],y:+m[1]}:null}
+function datesHTML(){
+  const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),L=[];let part=0;
+  people.forEach(p=>{if(p.death)return;const b=bday(p.birth);if(!b){if(p.birth)part++;return}
+    let n=new Date(t0.getFullYear(),b.m-1,b.d);if(n<t0)n=new Date(t0.getFullYear()+1,b.m-1,b.d);
+    L.push({p,days:Math.round((n-t0)/864e5),age:n.getFullYear()-b.y,n})});
+  L.sort((a,b)=>a.days-b.days);
+  const when=d=>d===0?'Сегодня 🎉':d===1?'Завтра':'через '+d+' дн.';
+  const row=x=>`<div class="rw" onclick="openP('${x.p.id}')">${pav(x.p)}<div class="t">${esc(x.p.name)}<div class="s">${x.n.toLocaleDateString('ru',{day:'numeric',month:'long'})} · исполнится ${x.age}</div></div><span class="v" style="${x.days<8?'color:var(--acc);font-weight:600':''}">${when(x.days)}</span></div>`;
+  const soon=L.filter(x=>x.days<=S.horizon),later=L.filter(x=>x.days>S.horizon);
+  return `<div class="sec">Ближайшие ${S.horizon} дней</div>
+  <div class="grp">${soon.map(row).join('')||'<div class="rw"><div class="t s">Дней рождения пока нет</div></div>'}</div>
+  ${later.length?'<div class="sec">Позже</div><div class="grp">'+later.map(row).join('')+'</div>':''}
+  <div class="sec">Статистика</div><div class="grp"><div class="rw"><div class="t">Людей</div><span class="v">${people.length}</span></div><div class="rw"><div class="t">Семей</div><span class="v">${projects.length}</span></div><div class="rw"><div class="t">С полной датой рождения</div><span class="v">${L.length}</span></div></div>
+  ${part?`<div class="fn">У ${part} чел. указан только год. Укажи ДД.ММ.ГГГГ, чтобы они попали в список.</div>`:''}`;
+}
+
+/* ---------- страница семьи ---------- */
+var COL={},GM={};
+function isDec(s){return /\d{3}0\s*-?\s*[ехe]/i.test(String(s||''))}
+function apx(s){return /~|≈|около|ок\.|\?/i.test(String(s||''))||isDec(s)}
+function fmtD(s){s=String(s||'').trim();return apx(s)?'≈'+s.replace(/^(~|≈|около|ок\.)\s*/i,''):s}
+function famMem(search){const none=fp<0,P=none?null:projects[fp];let L=people.filter(p=>none?!p.project:p.project===P.name);
+  const q=FQ.toLowerCase();if(search&&q)L=L.filter(p=>matchP(p,q));return L}
+const byYear=(a,b)=>(yr(a.birth)||9999)-(yr(b.birth)||9999)||a.name.localeCompare(b.name,'ru');
+const life=x=>[x.birth&&(fmtD(x.birth)+(x.death?' – '+fmtD(x.death):'')),x.city].filter(Boolean).join(' · ')||'—';
+const frow=x=>`<div class="rw" onclick="openP('${x.id}')">${pav(x)}<div class="t">${esc(x.name||'?')}<div class="s">${esc(life(x))}</div></div>${chev}</div>`;
+function dep2(p,g){if(GM[p.id]!=null)return GM[p.id];g=g||new Set();if(g.has(p.id))return 1;g.add(p.id);const a=[byId(p.father),byId(p.mother)].filter(Boolean).map(x=>dep2(x,g));return GM[p.id]=1+(a.length?Math.max(...a):0)}
+function gen(p){const d=dep2(p);if(!p.father&&!p.mother){const s=byId(p.spouse);if(s&&(s.father||s.mother))return dep2(s)}return d}
+function tnode(p,set,vis){vis.add(p.id);const s=byId(p.spouse);if(s)vis.add(s.id);
+  const kids=people.filter(x=>set.has(x.id)&&!vis.has(x.id)&&(x.father===p.id||x.mother===p.id||(s&&(x.father===s.id||x.mother===s.id)))).sort(byYear);
+  kids.forEach(x=>vis.add(x.id));const col=COL[p.id];
+  let h=`<div class="pr"><span onclick="openP('${p.id}')" style="cursor:pointer;display:flex">${pav(p)}</span>`+(s?`<span onclick="openP('${s.id}')" style="cursor:pointer;display:flex;margin-left:-8px">${pav(s)}</span>`:'')+
+   `<div class="t" style="flex:1;min-width:0;cursor:pointer" onclick="openP('${p.id}')"><div>${esc(p.name||'?')}${s?' и '+esc((s.name||'?').split(' ')[0]):''}</div><div class="s">${esc(life(p))}${s&&s.project&&s.project!==p.project?' · '+esc(s.project):''}</div></div>`+
+   (kids.length?`<button class="tb" onclick="COL['${p.id}']=!COL['${p.id}'];$('fl').innerHTML=famBody()">${col?'▸ '+kids.length:'▾'}</button>`:'')+'</div>';
+  if(kids.length&&!col)h+='<div class="nest">'+kids.map(c=>tnode(c,set,vis)).join('')+'</div>';return h}
+function famBody(){const v=S.fview||'list';GM={};
+  if(v==='list'){const L=famMem(1).sort(FS==='abc'?(a,b)=>a.name.localeCompare(b.name,'ru'):byYear);
+    return '<div class="grp">'+(L.length?L.map(frow).join(''):'<div class="rw"><div class="t s">Никого нет</div></div>')+'</div>'}
+  if(v==='cards'){const L=famMem(1).sort(byYear);
+    return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 16px">'+L.map(x=>`<div onclick="openP('${x.id}')" style="background:var(--card);border-radius:14px;padding:14px 8px;text-align:center;cursor:pointer"><div class="av" style="width:56px;height:56px;font-size:17px;margin:0 auto 8px;background:${pcol(x)}">${esc(ini(x.name))}</div><div style="font-size:15px;line-height:1.25">${esc(x.name||'?')}</div><div class="s">${esc(life(x))}</div></div>`).join('')+'</div>'}
+  const M=famMem(0);
+  if(v==='gens'){const gm={};M.forEach(p=>{const g=gen(p);(gm[g]=gm[g]||[]).push(p)});
+    return Object.keys(gm).sort((a,b)=>a-b).map(g=>`<div class="sec" style="margin-top:14px">Поколение ${g}</div><div class="grp" style="padding:12px 6px"><div style="display:flex;flex-wrap:wrap;gap:12px 0">`+gm[g].sort(byYear).map(x=>`<div onclick="openP('${x.id}')" style="width:25%;min-width:80px;text-align:center;cursor:pointer;padding:0 2px"><div style="display:flex;justify-content:center">${pav(x)}</div><div style="font-size:12px;line-height:1.2;margin-top:4px">${esc((x.name||'?').split(' ')[0])}</div><div class="s">${esc(fmtD(x.birth))}</div></div>`).join('')+'</div></div>').join('')||'<div class="grp"><div class="rw"><div class="t s">Никого нет</div></div></div>'}
+  if(v==='tree'){const set=new Set(M.map(x=>x.id)),vis=new Set(),hp=p=>(byId(p.father)&&set.has(p.father))||(byId(p.mother)&&set.has(p.mother));
+    const roots=M.filter(p=>!hp(p)&&!(byId(p.spouse)&&set.has(p.spouse)&&hp(byId(p.spouse)))).sort(byYear);let out='';
+    roots.forEach(r=>{if(!vis.has(r.id))out+=tnode(r,set,vis)});M.forEach(r=>{if(!vis.has(r.id))out+=tnode(r,set,vis)});
+    return '<div class="grp" style="padding:6px 12px;overflow-x:auto">'+(out||'<div class="rw"><div class="t s">Никого нет</div></div>')+'</div>'}
+  const L=famMem(1).sort(byYear),kn=L.filter(x=>yr(x.birth)),un=L.filter(x=>!yr(x.birth));
+  return '<div style="margin:10px 16px 8px 28px;border-left:2px solid var(--sep);padding-left:18px">'+kn.map(x=>`<div onclick="openP('${x.id}')" style="position:relative;padding:8px 0;cursor:pointer"><span style="position:absolute;left:-25px;top:15px;width:10px;height:10px;border-radius:50%;background:${pcol(x)}"></span><div class="s" style="font-weight:600">${esc(fmtD(x.birth))}${x.death?' – '+esc(fmtD(x.death)):''}</div><div>${esc(x.name||'?')}</div></div>`).join('')+'</div>'+(un.length?'<div class="sec">Дата неизвестна</div><div class="grp">'+un.map(frow).join('')+'</div>':'')}
+function famPage(){const none=fp<0,P=none?{name:'Без семьи'}:projects[fp];if(!P){fp=null;rFam();return}
+  const total=people.filter(p=>none?!p.project:p.project===P.name).length,v=S.fview||'list';
+  const vs=[['list','Список'],['cards','Карточки'],['gens','Поколения'],['tree','Дерево'],['time','Лента'],['life','Линии жизни']].filter(([k])=>k!=='life'||!none);
+  $('v-projects').innerHTML=`<div class="sn" style="display:flex;justify-content:space-between"><button class="tb" onclick="fp=null;FQ='';rFam()">${svg(I.back,22,2.4)}Семьи</button>${none?'':`<button class="tb" onclick="famDetail(${fp})">Изменить</button>`}</div><div class="h">${esc(P.name)}</div>
+  <div class="fn" style="margin:0 20px 10px">${total} чел.</div>
+  <div class="pad">${v==='gens'||v==='tree'?'':`<input class="sf" type="search" placeholder="Поиск в семье" value="${esc(FQ)}" oninput="FQ=this.value;$('fl').innerHTML=famBody()">`}
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn g" style="margin:0" onclick="addPerson(${none?"''":`projects[${fp}].name`})">＋ Человек</button>${none?'':`<button class="btn g" style="margin:0" onclick="gp=projects[${fp}].name;go('graph')">На графе</button>`}</div>${none&&total?`<button class="btn" style="margin-top:10px" onclick="newFamUI(true)">Создать семью из этих людей</button>`:''}</div>
+  <div id="vchips" style="display:flex;gap:6px;overflow-x:auto;padding:12px 16px 2px;scrollbar-width:none">${vs.map(([k,l])=>`<button class="chip${v===k?' on':''}" onclick="${k==='life'?'lifeGo()':`S.fview='${k}';save();famPage()`}">${l}</button>`).join('')}</div>
+  ${v==='list'?`<div class="seg">${[['age','По возрасту'],['abc','По алфавиту']].map(([k,l])=>`<button class="${FS===k?'on':''}" onclick="FS='${k}';famPage()">${l}</button>`).join('')}</div>`:''}<div id="fl">${famBody()}</div>`;const ac=document.querySelector('#vchips .chip.on');if(ac)$('vchips').scrollLeft=Math.max(0,ac.offsetLeft-80)}
+
+/* ---------- статистика ---------- */
+function yr(s){const m=String(s||'').match(/(\d{4})/);return m?+m[1]+(isDec(s)?5:0):null}
+function donut(segs,mid){const R=42,C2=2*Math.PI*R,tot=segs.reduce((a,s)=>a+s.v,0)||1;let o=0;
+  const arcs=segs.filter(s=>s.v>0).map(s=>{const l=s.v/tot*C2,e=`<circle cx="60" cy="60" r="${R}" style="stroke:${s.c}" stroke-dasharray="${Math.max(l-1.5,.5)} ${C2}" stroke-dashoffset="${-o}"/>`;o+=l;return e}).join('');
+  return `<svg viewBox="0 0 120 120" width="190" height="190" style="display:block;margin:6px auto"><g transform="rotate(-90 60 60)" fill="none" stroke-width="16"><circle cx="60" cy="60" r="${R}" style="stroke:var(--fill)"/>${arcs}</g><text x="60" y="68" text-anchor="middle" font-size="24" font-weight="700" style="fill:var(--fg)">${mid}</text></svg>`}
+function rel3(id){const adj={};people.forEach(p=>adj[p.id]=new Set());
+  people.forEach(p=>[p.father,p.mother,p.spouse].forEach(x=>{if(byId(x)){adj[p.id].add(x);adj[x].add(p.id)}}));
+  const me=byId(id),close=new Set(adj[id]);
+  people.forEach(p=>{if(p.id!==id&&((me.father&&p.father===me.father)||(me.mother&&p.mother===me.mother)))close.add(p.id)});close.delete(id);
+  const seen=new Set([id]),q=[id];while(q.length){const x=q.pop();adj[x].forEach(y=>{if(!seen.has(y)){seen.add(y);q.push(y)}})}
+  return{close:close.size,far:Math.max(seen.size-1-close.size,0),other:people.length-seen.size}}
+function rStats(){$('v-stats').innerHTML='<div class="h">Статистика</div><div class="seg">'+[['num','Цифры'],['dates','Даты']].map(([v,l])=>`<button class="${ST===v?'on':''}" onclick="ST='${v}';rStats()">${l}</button>`).join('')+'</div>'+(ST==='dates'?datesHTML():numHTML())}
+function numHTML(){
+  if(!people.length)return '<div class="grp"><div class="rw"><div class="t s">Добавь людей — здесь появятся цифры</div></div></div>';
+  const N=people.length,men=people.filter(p=>p.gender==='м').length,wom=people.filter(p=>p.gender==='ж').length,dead=people.filter(p=>p.death).length,Y=new Date().getFullYear();
+  const kids={};people.forEach(p=>[p.father,p.mother].forEach(x=>{if(x&&byId(x))kids[x]=(kids[x]||0)+1}));
+  const par=Object.keys(kids).sort((a,b)=>kids[b]-kids[a]),avgK=par.length?(par.reduce((a,x)=>a+kids[x],0)/par.length).toFixed(1):'—',mx=byId(par[0]);
+  const dm={},dep=(p,g=new Set())=>{if(dm[p.id]!=null)return dm[p.id];if(g.has(p.id))return 1;g.add(p.id);const a=[byId(p.father),byId(p.mother)].filter(Boolean).map(x=>dep(x,g));return dm[p.id]=1+(a.length?Math.max(...a):0)};
+  const gens=Math.max(...people.map(p=>dep(p)));
+  const lives=people.filter(p=>yr(p.birth)&&yr(p.death)).map(p=>yr(p.death)-yr(p.birth)).filter(a=>a>=0&&a<125),avgL=lives.length?(lives.reduce((a,b)=>a+b,0)/lives.length).toFixed(1):'—';
+  const alive=people.filter(p=>!p.death&&yr(p.birth)),avgA=alive.length?Math.round(alive.reduce((a,p)=>a+Y-yr(p.birth),0)/alive.length):'—';
+  const withB=people.filter(p=>yr(p.birth)).sort((a,b)=>yr(a.birth)-yr(b.birth)),oldAlive=withB.find(p=>!p.death);
+  const couples=new Set();people.forEach(p=>{if(byId(p.spouse))couples.add([p.id,p.spouse].sort().join('-'))});
+  const cities={};people.forEach(p=>{const c=p.city.trim();if(c)cities[c]=(cities[c]||0)+1});const topC=Object.entries(cities).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const dec={};withB.forEach(p=>{const d=Math.floor(yr(p.birth)/10)*10;dec[d]=(dec[d]||0)+1});const dk=Object.keys(dec).sort(),dmax=Math.max(...Object.values(dec),1);
+  const apxN=people.filter(p=>apx(p.birth)||apx(p.death)).length;if(!byId(SP))SP=byId(S.me)?S.me:people[0].id;const r3=rel3(SP),none=people.filter(p=>!p.project).length;
+  const R=(t,v,s='')=>`<div class="rw"><div class="t">${t}${s?`<div class="s">${s}</div>`:''}</div><span class="v">${v}</span></div>`;
+  const L=(c,t,v)=>`<div class="rw"><span style="width:12px;height:12px;border-radius:50%;background:${c};flex:none"></span><div class="t">${esc(t)}</div><span class="v">${v}</span></div>`;
+  const rec=(t,p,f)=>p?`<div class="rw" onclick="openP('${p.id}')">${pav(p)}<div class="t">${esc(p.name)}<div class="s">${t}</div></div><span class="v">${f(p)}</span></div>`:'';
+  const segs=[...projects.map(p=>({v:cnt(p.name),c:p.color,n:p.name})),{v:none,c:'#8E8E93',n:'Без семьи'}].filter(s=>s.v);
+  return `<div class="grp" style="padding:8px 0">${donut(segs,N)}<div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px"><span class="chip">♂ ${men}</span><span class="chip">♀ ${wom}</span></div></div>
+  <div class="grp">${segs.map(s=>L(s.c,s.n,s.v)).join('')}</div>
+  <div class="sec">Цифры</div><div class="grp">${R('Поколений на древе',gens)}${R('Живых',N-dead)}${R('Ушли из жизни',dead)}${R('Пар (семей)',couples.size)}${R('Средняя продолжительность жизни',avgL,'лет, по тем, у кого есть обе даты')}${R('Средний возраст живых',avgA,apxN?'с учётом примерных дат':'')}${R('Среднее число детей',avgK,'у тех, у кого они есть')}${R('Максимум детей',mx?kids[mx.id]:'—')}</div>
+  <div class="sec">Рекорды</div><div class="grp">${rec('Самый старший на древе',withB[0],p=>fmtD(p.birth))||R('Нет дат рождения','')}${rec('Самый старший из живых',oldAlive,p=>fmtD(p.birth))}${rec('Самый младший',withB[withB.length-1],p=>fmtD(p.birth))}${rec('Больше всего детей',mx,p=>kids[p.id])}</div>
+  ${topC.length?'<div class="sec">Города</div><div class="grp">'+topC.map(([c,n])=>R(esc(c),n+' чел.')).join('')+'</div>':''}
+  ${dk.length?'<div class="sec">Рождения по десятилетиям</div><div class="grp">'+dk.map(d=>`<div class="rw"><span style="width:52px">${d}-е</span><div style="flex:1;height:10px;border-radius:5px;background:var(--fill)"><div style="width:${dec[d]/dmax*100}%;height:100%;border-radius:5px;background:var(--acc)"></div></div><span class="v" style="width:28px;text-align:right">${dec[d]}</span></div>`).join('')+'</div>':''}
+  <div class="sec">От лица человека</div><div class="grp"><label class="fr"><span>Человек</span><select onchange="SP=this.value;rStats()">${people.map(p=>`<option value="${p.id}"${p.id===SP?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label></div>
+  <div class="grp" style="padding:8px 0">${donut([{v:r3.close,c:'#FF9500'},{v:r3.far,c:'#5AC8FA'},{v:r3.other,c:'#8E8E93'}],N)}</div>
+  <div class="grp">${L('#FF9500','Близкие родственники',r3.close)}${L('#5AC8FA','Дальние родственники',r3.far)}${L('#8E8E93','Остальные (не родственники)',r3.other)}</div>
+  <div class="fn">Близкие — родители, дети, супруг(а), братья и сёстры. Дальние — все, кто связан с человеком цепочкой родства. Остальные — не связаны с ним.</div>`}
+
+/* ---------- настройки ---------- */
+function setS(key,v){S[key]=v;if(key==='nameFmt')people.forEach(p=>{if(p.surname||p.first||p.patr)p.name=compose(p)});save();applyTheme();rSettings()}
+const seg=(key,o)=>'<div class="seg">'+o.map(([v,l])=>`<button class="${S[key]===v?'on':''}" onclick="setS('${key}',${typeof v==='string'?`'${v}'`:v})">${l}</button>`).join('')+'</div>';
+const crow=(t,on,fn)=>`<div class="rw" onclick="${fn}"><div class="t">${t}</div>${on?`<span style="color:var(--acc);display:flex">${svg(I.check,20,2.6)}</span>`:''}</div>`;
+const tog=(t,key)=>`<div class="rw" onclick="setS('${key}',${!S[key]})"><div class="t">${t}</div><span class="tg${S[key]?' on':''}"></span></div>`;
+const mrow=(ic,col,t,v,pg)=>`<div class="rw" onclick="spage='${pg}';rSettings()"><span class="ic" style="background:${col}">${svg(I[ic],18,2)}</span><div class="t">${t}</div><span class="v">${v}</span>${chev}</div>`;
+const arow=(ic,col,t,fn)=>`<div class="rw" onclick="${fn}"><span class="ic" style="background:${col}">${svg(I[ic],18,2)}</span><div class="t">${t}</div>${chev}</div>`;
+function rSettings(){bar();
+  const T={auto:'Как в системе',light:'Светлая',dark:'Тёмная'},el=$('v-settings');let h='';
+  const sub=t=>`<div class="sn"><button class="tb" onclick="spage='';rSettings()">${svg(I.back,22,2.4)}Настройки</button></div><div class="h">${t}</div>`;
+  if(!spage){
+    h=`<div class="h">Настройки</div><div class="grp">${mrow('look','#007AFF','Оформление',T[S.theme],'look')}<div class="rw" onclick="pickRel('me')"><span class="ic" style="background:#34C759">${svg(I.user,18,2)}</span><div class="t">Это я</div><span class="v">${esc((byId(S.me)||{}).name||'не выбрано')}</span>${chev}</div>${mrow('user','#AF52DE','Порядок имени',({ifo:'Имя Отчество Фамилия',fio:'Фамилия Имя Отчество'})[S.nameFmt],'name')}${mrow('cal','#FF9500','Даты',S.horizon+' дн.','dates')}</div>
+    <div class="grp">${mrow('data','#5856D6','Данные и Excel',people.length+' чел.','data')}</div>
+    <div class="grp">${mrow('info','#8E8E93','О приложении','','about')}</div>`}
+  else if(spage==='look')h=sub('Оформление')+`<div class="sec">Тема</div><div class="grp">${Object.keys(T).map(k=>crow(T[k],S.theme===k,`setS('theme','${k}')`)).join('')}</div>
+    <div class="sec">Акцентный цвет</div><div class="grp"><div class="sws">${PAL.map(c=>`<button class="sw${c===S.acc?' sel':''}" style="background:${c}" onclick="setS('acc','${c}')"></button>`).join('')}</div></div>`;
+  else if(spage==='graph')h=sub('Граф')+`<div class="sec">Цвет узлов</div><div class="grp">${crow('Серый, как в Obsidian',S.color==='mono',"setS('color','mono')")}${crow('По полу',S.color==='gender',"setS('color','gender')")}${crow('По семье',S.color==='project',"setS('color','project')")}</div>
+    <div class="sec">Отображение</div><div class="grp">${tog('Подписи всегда','always')}${tog('Линии между супругами','links')}</div><div class="fn">Без «Подписи всегда» имена видны при приближении.</div>
+    <div class="sec">Размер узлов</div>${seg('size',[[.8,'Мелкие'],[1,'Средние'],[1.3,'Крупные']])}`;
+  else if(spage==='name')h=sub('Порядок имени')+`<div class="sec">Как собирать полное имя</div><div class="grp">${crow('Имя Отчество Фамилия',S.nameFmt==='ifo',"setS('nameFmt','ifo')")}${crow('Фамилия Имя Отчество',S.nameFmt==='fio',"setS('nameFmt','fio')")}</div><div class="fn">Влияет на то, как полное имя складывается из трёх полей. Уже введённые имена не теряются.</div>`;
+  else if(spage==='dates')h=sub('Даты')+`<div class="sec">Показывать дни рождения</div><div class="grp">${[30,60,90,180].map(d=>crow('в ближайшие '+d+' дней',S.horizon===d,`setS('horizon',${d})`)).join('')}</div><div class="fn">Остальные попадут в раздел «Позже».</div>`;
+  else if(spage==='data')h=sub('Данные и Excel')+`<div class="grp"><div class="rw" style="cursor:default"><div class="t">Последний экспорт</div><span class="v">${S.lastExp?new Date(S.lastExp).toLocaleDateString('ru'):'ещё не было'}</span></div></div><div class="grp">${arow('down','#34C759','Экспорт в Excel','doExport()')}${arow('up','#007AFF','Импорт из Excel',"$('file').click()")}${arow('up','#8E5CF7','Импорт из Obsidian: файлы .md или ZIP',"$('mdfile').click()")}${matchMedia('(pointer:fine)').matches?arow('up','#8E5CF7','Импорт из Obsidian: выбрать папку',"$('mddir').click()"):''}</div>
+    <div class="fn">Файл: лист «Люди» (ID, Имя, Пол, Рождение, Смерть, Папа, Мама, Супруг, Телефон, Город, Заметки, Семья) и лист «Семьи» (Название, Цвет). Импорт заменяет текущие данные.</div>
+    <div class="grp"><div class="rw" id="rst" style="color:#FF3B30;justify-content:center" onclick="doReset()">Удалить все данные</div></div>`;
+  else h=sub('О приложении')+`<div class="grp"><div class="rw"><div class="t">Версия</div><span class="v">1.0</span></div><div class="rw"><div class="t">Людей</div><span class="v">${people.length}</span></div><div class="rw"><div class="t">Семей</div><span class="v">${projects.length}</span></div></div>
+    <div class="fn">Правила связей: папа — только мужчина, мама — только женщина, супруги — мужчина и женщина. Данные хранятся на устройстве; для переноса используй Excel.</div>`;
+  el.innerHTML=h;
+}
+function doReset(){const b=$('rst');if(!b.dataset.a){b.dataset.a=1;b.textContent='Точно удалить? Нажми ещё раз';return}
+  snap();UNDO.ph=Object.assign({},PHO);Object.keys(PHO).forEach(phDel);people=[];projects=[];gp='';pos={};save();toast('Данные удалены','Отменить');rSettings()}
+
+/* ---------- граф ---------- */
+function rChips(){gmUpd();$('chips').innerHTML=[['','Все'],...projects.map(p=>[p.name,p.name])].map(([n,l])=>`<button class="chip${gp===n?' on':''}" data-n="${esc(n)}">${esc(l)}</button>`).join('')}
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;gp=b.dataset.n;alpha=1;if(gmode==='life')lifeFit();rChips()};
+function edges(){const e=[],seen=new Set();
+  people.forEach(p=>{if(!vis(p))return;
+    [p.father,p.mother].forEach(a=>{const o=byId(a);if(o&&vis(o))e.push([a,p.id,0])});
+    const s=byId(p.spouse);if(s&&vis(s)){const key=[p.id,p.spouse].sort().join('-');if(!seen.has(key)){seen.add(key);e.push([p.id,p.spouse,1])}}});
+  return e}
+function ensurePos(){people.forEach(p=>{if(!pos[p.id])pos[p.id]={x:(Math.random()-.5)*200,y:(Math.random()-.5)*200,vx:0,vy:0}});
+  Object.keys(pos).forEach(id=>{if(!byId(id))delete pos[id]})}
+function step(V,E){const n=V.length;
+  for(let i=0;i<n;i++){const a=pos[V[i].id];
+    for(let j=i+1;j<n;j++){const b=pos[V[j].id];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;if(d2>90000)continue;
+      const d=Math.sqrt(d2),f=2500/d2;dx/=d;dy/=d;a.vx+=dx*f;a.vy+=dy*f;b.vx-=dx*f;b.vy-=dy*f}
+    a.vx-=a.x*.004;a.vy-=a.y*.004}
+  E.forEach(([s,t,sp])=>{const a=pos[s],b=pos[t],dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01,f=(d-(sp?28:42))*.045;
+    a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f});
+  V.forEach(p=>{const o=pos[p.id];if(o.fixed)return;o.vx*=.8;o.vy*=.8;o.x+=o.vx*alpha;o.y+=o.vy*alpha});alpha*=.992}
+const PURP='#a882ff';
+function draw(){requestAnimationFrame(draw);if(tab!=='graph')return;if(gmode==='life'){drawLife();return}
+  const V=people.filter(vis),E=edges();ensurePos();if(alpha>.02)step(V,E);
+  const st=getComputedStyle(document.documentElement);['--m','--f','--o','--fg','--acc'].forEach(n=>C[n]=st.getPropertyValue(n).trim());
+  const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const deg={};E.forEach(([s,t])=>{deg[s]=(deg[s]||0)+1;deg[t]=(deg[t]||0)+1});
+  const foc=drag?drag.id:cur,nb=new Set(),PS=pathSet(foc);if(foc){nb.add(foc);E.forEach(([s,t])=>{if(s===foc)nb.add(t);if(t===foc)nb.add(s)})}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  if(!V.length){ctx.fillStyle=C['--fg'];ctx.globalAlpha=.5;ctx.font='15px -apple-system,system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('Пока нет людей. Нажми ＋',w/2,h/2);ctx.globalAlpha=1;return}
+  ctx.save();ctx.translate(tx,ty);ctx.scale(k,k);
+  E.forEach(([s,t,sp])=>{if(sp&&!S.links)return;const a=pos[s],b=pos[t],on=foc&&(s===foc||t===foc),pe=PS&&PS.edges.has(s+'|'+t);
+    ctx.strokeStyle=pe?'#FF9F0A':on?PURP:C['--fg'];ctx.globalAlpha=pe?.95:foc?(on?.95:.07):.2;ctx.lineWidth=(pe?2:on?1.6:.8)/k;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+  const ql=query.toLowerCase(),la=S.always?1:Math.min(1,Math.max(0,(k-.5)/.5));
+  const fs=12/Math.pow(Math.max(k,.5),.7),labs=[];ctx.font=fs+'px -apple-system,system-ui,sans-serif';ctx.textAlign='center';
+  V.forEach(p=>{const o=pos[p.id],hh=!ql||matchP(p,ql),f=p.id===foc,pn=PS&&PS.nodes.has(p.id),dim=(foc&&!nb.has(p.id)&&!pn)||!hh;
+    const r=Math.max((3.2+Math.sqrt(deg[p.id]||0)*1.8)*S.size,2/k)*(f?1.25:1),mono=S.color==='mono'&&!f&&!pn&&p.id!==S.me;
+    ctx.globalAlpha=(dim?.12:(p.death?.6:.85))*(mono?.75:1);
+    ctx.fillStyle=f?PURP:pn?'#FF9F0A':p.id===S.me?C['--acc']:S.color==='mono'?C['--fg']:S.color==='project'&&p.project?projColor(p.project):C[p.gender==='м'?'--m':p.gender==='ж'?'--f':'--o'];
+    ctx.beginPath();ctx.arc(o.x,o.y,r,0,7);ctx.fill();
+    const show=(f||pn||(foc&&nb.has(p.id))||(ql&&hh))?1:(dim?0:la);
+    if(show>.03)labs.push({p,o,r,show,pr:(f?1e9:(foc&&nb.has(p.id))?1e8:(ql&&hh)?1e7:0)+(deg[p.id]||0)})});
+  const off=13/Math.pow(Math.max(k,.5),.7),pl=[];
+  labs.sort((a,b)=>b.pr-a.pr).forEach(l=>{const t=l.p.name||'?',wd=ctx.measureText(t).width*k,hh=fs*k*1.15,cx=l.o.x*k+tx,cy=(l.o.y+l.r+off)*k+ty,x0=cx-wd/2-4,x1=cx+wd/2+4,y0=cy-hh,y1=cy+3;
+    if(l.pr<1e7&&pl.some(q=>x0<q[2]&&x1>q[0]&&y0<q[3]&&y1>q[1]))return;pl.push([x0,y0,x1,y1]);
+    ctx.globalAlpha=l.show*.95;ctx.fillStyle=C['--fg'];ctx.fillText(t,l.o.x,l.o.y+l.r+off)});
+  ctx.restore();ctx.globalAlpha=1}
+function hit(sx,sy){const x=(sx-tx)/k,y=(sy-ty)/k;let best=null,bd=1e9;
+  people.filter(vis).forEach(p=>{const o=pos[p.id],d=Math.hypot(o.x-x,o.y-y);if(d<bd){bd=d;best=p}});
+  return best&&bd<Math.max(16,22/k)?best:null}
+const ptrs=new Map();let drag=null,moved=false,pan=false;
+const rel=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.addEventListener('pointerdown',e=>{if($('gpop').dataset.o){$('gpop').dataset.o='';gpop()}cv.setPointerCapture(e.pointerId);const r=rel(e);ptrs.set(e.pointerId,r);
+  if(ptrs.size===1){if(gmode==='life'){drag=null;LT=lhit(r.x,r.y);moved=false;pan=true}else{drag=hit(r.x,r.y);LT=null;moved=false;pan=!drag;if(drag){pos[drag.id].fixed=true;alpha=1}}}else{drag=null;LT=null;pan=false}});
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const r=rel(e),dx=r.x-p.x,dy=r.y-p.y;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=r.x;p.y=r.y;const d1=Math.hypot(a.x-b.x,a.y-b.y);if(d0>0)zoom(d1/d0,(a.x+b.x)/2,(a.y+b.y)/2);return}
+  p.x=r.x;p.y=r.y;if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+  if(drag&&moved){const o=pos[drag.id];o.x+=dx/k;o.y+=dy/k;alpha=Math.max(alpha,.5)}else if(pan){tx+=dx;ty+=dy}});
+function up(e){ptrs.delete(e.pointerId);if(drag){pos[drag.id].fixed=false;if(!moved)selNode(drag.id);drag=null}else if(LT&&!moved&&!ptrs.size){const id=LT;LT=null;openP(id)}else if(pan&&!moved&&!ptrs.size&&gmode!=='life'&&cur&&$('panel').style.display!=='block'){cur=null;gcardUpd()}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+function zoom(f,cx,cy){const nk=Math.min(4,Math.max(.15,k*f));f=nk/k;tx=cx-(cx-tx)*f;ty=cy-(cy-ty)*f;k=nk}
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=rel(e);zoom(e.deltaY<0?1.1:.9,r.x,r.y)},{passive:false});
+$('q').oninput=e=>{query=e.target.value.trim();if(gmode==='life'){lifeFind();return}
+  if(query){const m=people.filter(vis).find(p=>matchP(p,query));if(m){const o=pos[m.id];tx=cv.clientWidth/2-o.x*k;ty=cv.clientHeight/2-o.y*k}}};
+
+/* ---------- линии жизни ---------- */
+var LD=null,gmode='graph',LXS=4,LRH=26,LT=null,VW={};
+function lifeData(){if(LD&&LD.gp===gp&&LD.n===people.length)return LD;
+  const Y=new Date().getFullYear(),V=people.filter(vis),set=new Set(V.map(p=>p.id)),info={};
+  const est=p=>{const y=yr(p.birth);if(y)return[y,false];
+    const pa=[byId(p.father),byId(p.mother)].map(x=>x&&yr(x.birth)).filter(Boolean);if(pa.length)return[Math.max(...pa)+27,true];
+    const ch=people.filter(c=>c.father===p.id||c.mother===p.id).map(c=>yr(c.birth)).filter(Boolean);if(ch.length)return[Math.min(...ch)-27,true];
+    const s=byId(p.spouse),sy=s&&yr(s.birth);return sy?[sy,true]:null};
+  V.forEach(p=>{const e=est(p);if(!e)return;let a=e[0],b=yr(p.death),unk=false;
+    if(!b){b=Y;if(Y-a>105){b=a+75;unk=true}}else if(b<a)b=a;info[p.id]={a,b,est:e[1],unk}});
+  const rows=[],seen=new Set(),ok=x=>x&&set.has(x)&&info[x];
+  const hasPar=p=>ok(p.father)||ok(p.mother);
+  const visit=p=>{if(seen.has(p.id)||!info[p.id])return;seen.add(p.id);rows.push(p);
+    const s=byId(p.spouse);if(s&&ok(s.id)&&!seen.has(s.id)){seen.add(s.id);rows.push(s)}
+    V.filter(c=>info[c.id]&&!seen.has(c.id)&&(c.father===p.id||c.mother===p.id||(s&&(c.father===s.id||c.mother===s.id)))).sort((x,z)=>info[x.id].a-info[z.id].a).forEach(visit)};
+  const srt=(x,z)=>info[x.id].a-info[z.id].a||x.name.localeCompare(z.name,'ru');
+  V.filter(p=>info[p.id]&&!hasPar(p)&&!(byId(p.spouse)&&hasPar(byId(p.spouse)))).sort(srt).forEach(visit);
+  V.filter(p=>info[p.id]).sort(srt).forEach(visit);
+  const ys=Object.values(info);
+  return LD={gp,n:people.length,rows,info,hidden:V.length-ys.length,min:ys.length?Math.min(...ys.map(i=>i.a)):0,max:ys.length?Math.max(Y,...ys.map(i=>i.b)):0}}
+function lifeFit(){const L=lifeData(),w=cv.clientWidth||360;k=Math.min(1.2,Math.max(.3,(w-48)/(((L.max-L.min)||10)*LXS)));tx=24;ty=150}
+function lhit(sx,sy){const L=lifeData(),x=(sx-tx)/k,y=(sy-ty)/k,i=Math.round(y/LRH);if(i<0||i>=L.rows.length)return null;
+  const I=L.info[L.rows[i].id],X0=(I.a-L.min)*LXS,X1=(I.b-L.min)*LXS;return x>=X0-12&&x<=Math.max(X1,X0+150)+12?L.rows[i].id:null}
+function lifeFind(){const L=lifeData(),q=query.toLowerCase(),i=q?L.rows.findIndex(p=>matchP(p,q)):-1;
+  if(i>=0){ty=cv.clientHeight/2-i*LRH*k;tx=60-(L.info[L.rows[i].id].a-L.min)*LXS*k}}
+function gmUpd(){const b=$('gm');if(!b)return;b.style.background=gmode==='life'?'var(--acc)':'';b.style.color=gmode==='life'?'#fff':''}
+function setMode(m){if(gmode===m)return;VW[gmode]={k,tx,ty};gmode=m;
+  if(VW[m]){k=VW[m].k;tx=VW[m].tx;ty=VW[m].ty}else if(m==='life')lifeFit();else{k=1;tx=cv.clientWidth/2;ty=cv.clientHeight/2.2}
+  gmUpd();gpop()}
+function resetView(){if(gmode==='life')lifeFit();else{k=1;tx=cv.clientWidth/2;ty=cv.clientHeight/2;alpha=1}gpop(true)}
+function lifeGo(){gp=projects[fp].name;go('graph');setMode('life')}
+function drawLife(){const L=lifeData(),st=getComputedStyle(document.documentElement);['--m','--f','--o','--fg','--bg'].forEach(n=>C[n]=st.getPropertyValue(n).trim());
+  const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  if(!L.rows.length){ctx.fillStyle=C['--fg'];ctx.globalAlpha=.6;ctx.font='15px system-ui';ctx.textAlign='center';ctx.fillText('Нет людей с датами рождения',w/2,h/2);ctx.globalAlpha=1;return}
+  const X=y=>(y-L.min)*LXS,foc=cur,ql=query.toLowerCase(),idx={};L.rows.forEach((p,i)=>idx[p.id]=i);
+  const step=[5,10,20,50,100].find(s=>s*LXS*k>=46)||100,y0=-ty/k,y1=(h-ty)/k,now=new Date().getFullYear();
+  ctx.save();ctx.translate(tx,ty);ctx.scale(k,k);
+  ctx.strokeStyle=C['--fg'];ctx.lineWidth=1/k;ctx.globalAlpha=.07;
+  for(let d=Math.ceil(L.min/step)*step;d<=L.max;d+=step){ctx.beginPath();ctx.moveTo(X(d),y0);ctx.lineTo(X(d),y1);ctx.stroke()}
+  ctx.setLineDash([3/k,4/k]);ctx.globalAlpha=.25;ctx.beginPath();ctx.moveTo(X(now),y0);ctx.lineTo(X(now),y1);ctx.stroke();ctx.setLineDash([]);
+  L.rows.forEach((p,i)=>{const I=L.info[p.id],ups=[p.father,p.mother].map(x=>idx[x]).filter(q=>q!=null&&q<i);
+    if(ups.length){const j=Math.max(...ups),on=foc&&(p.id===foc||L.rows[j].id===foc);
+      ctx.strokeStyle=on?PURP:C['--fg'];ctx.globalAlpha=foc?(on?.9:.06):.3;ctx.lineWidth=(on?1.5:.8)/k;
+      ctx.beginPath();ctx.moveTo(X(I.a),j*LRH);ctx.lineTo(X(I.a),i*LRH);ctx.stroke()}
+    const sp=idx[p.spouse];if(S.links&&sp===i+1){const x=X(Math.max(I.a,L.info[p.spouse].a));ctx.strokeStyle=C['--fg'];ctx.globalAlpha=foc?.06:.22;ctx.lineWidth=.8/k;ctx.setLineDash([2/k,3/k]);
+      ctx.beginPath();ctx.moveTo(x,i*LRH);ctx.lineTo(x,sp*LRH);ctx.stroke();ctx.setLineDash([])}});
+  const fs=11/Math.pow(Math.max(k,.6),.6),showL=LRH*k>=11;ctx.font=fs+'px -apple-system,system-ui,sans-serif';ctx.textAlign='left';
+  L.rows.forEach((p,i)=>{const I=L.info[p.id],y=i*LRH;if(y<y0-LRH||y>y1+LRH)return;
+    const hh=!ql||matchP(p,ql),f=p.id===foc,dim=(foc&&!f)||!hh;
+    const col=f?PURP:S.color==='mono'?C['--fg']:S.color==='project'&&p.project?projColor(p.project):C[p.gender==='м'?'--m':p.gender==='ж'?'--f':'--o'];
+    ctx.strokeStyle=col;ctx.fillStyle=col;ctx.globalAlpha=(dim?(foc?.25:.15):.9)*(S.color==='mono'&&!f?.7:1);
+    ctx.lineWidth=(f?2.6:1.6)/k;if(I.est||I.unk)ctx.setLineDash([4/k,3/k]);
+    ctx.beginPath();ctx.moveTo(X(I.a),y);ctx.lineTo(X(I.b),y);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(X(I.a),y,2.2/k,0,7);ctx.fill();
+    if(p.death||I.unk){ctx.beginPath();ctx.arc(X(I.b),y,3.4/k,0,7);ctx.fill()}
+    else{ctx.beginPath();ctx.arc(X(I.b),y,3.4/k,0,7);ctx.fillStyle=C['--bg'];ctx.fill();ctx.lineWidth=1.4/k;ctx.stroke()}
+    if(showL){ctx.globalAlpha=dim?.3:.95;ctx.fillStyle=C['--fg'];
+      const tt=(p.name||'?')+'  '+(I.est?'~':'')+I.a+'–'+(p.death?I.b:''),wd=ctx.measureText(tt).width;ctx.fillText(tt,Math.min(Math.max(X(I.a),(6-tx)/k),Math.max(X(I.b)-40,X(I.a)),(w-6-tx)/k-wd),y-5)}});
+  ctx.restore();
+  const ay=106;ctx.globalAlpha=.88;ctx.fillStyle=C['--bg'];ctx.fillRect(0,ay-14,w,24);
+  ctx.globalAlpha=.55;ctx.fillStyle=C['--fg'];ctx.font='11px -apple-system,system-ui,sans-serif';ctx.textAlign='center';
+  for(let d=Math.ceil(L.min/step)*step;d<=L.max;d+=step){const sx=X(d)*k+tx;if(sx>10&&sx<w-10)ctx.fillText(d,sx,ay+3)}
+  if(L.hidden){ctx.fillText('Скрыто без дат рождения: '+L.hidden,w/2,h-92)}
+  ctx.globalAlpha=1}
+
+/* ---------- быстрые настройки графа ---------- */
+function setG(k,v){S[k]=v;save();gpop()}
+function gpop(t){const el=$('gpop');if(t)el.dataset.o=el.dataset.o?'':'1';if(!el.dataset.o){el.style.display='none';return}
+  const sg=(key,o)=>'<div class="seg" style="margin:6px 12px">'+o.map(([v,l])=>`<button class="${S[key]===v?'on':''}" onclick="setG('${key}',${typeof v==='string'?`'${v}'`:v})">${l}</button>`).join('')+'</div>';
+  const tg=(t,key)=>`<div class="rw" onclick="setG('${key}',${!S[key]})"><div class="t">${t}</div><span class="tg${S[key]?' on':''}"></span></div>`;
+  el.innerHTML=`<div class="seg" style="margin:10px 12px 0">${[['graph','Связи'],['life','Линии жизни']].map(([m,l])=>`<button class="${gmode===m?'on':''}" onclick="setMode('${m}')">${l}</button>`).join('')}</div><div class="sec" style="margin:10px 16px 0">${gmode==='life'?'Цвет линий':'Цвет узлов'}</div>${sg('color',[['mono','Серый'],['gender','Пол'],['project','Семья']])}${gmode==='life'?tg('Связи супругов','links'):`<div class="sec" style="margin:10px 16px 0">Размер узлов</div>${sg('size',[[.8,'Мелкие'],[1,'Средние'],[1.3,'Крупные']])}${tg('Подписи всегда','always')}${tg('Линии супругов','links')}`}<div class="rw" onclick="resetView()"><div class="t" style="color:var(--acc)">Сбросить вид</div></div>`;
+  el.style.display='block'}
+
+/* ---------- поиск, фото, выбор, родство ---------- */
+function norm(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/[йӣ]/g,'и').replace(/ҳ/g,'х').replace(/қ/g,'к').replace(/ғ/g,'г').replace(/[ӯўү]/g,'у').replace(/ҷ/g,'ж').replace(/ң/g,'н').replace(/ө/g,'о').replace(/[ъь'’`ʼ]/g,'')}
+const SC=new WeakMap();
+function matchP(p,q){const nq=norm(q).trim();if(!nq)return true;const raw=[p.name,p.city,p.notes,p.bio,p.edu,p.phone].join(' ');let c=SC.get(p);if(!c||c.r!==raw){c={r:raw,n:norm(raw)};SC.set(p,c)}return nq.split(/\s+/).every(w=>c.n.includes(w))}
+var PHO={},idb=null;
+function idbOpen(cb){try{const r=indexedDB.open('famdb',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>{idb=r.result;cb&&cb()};r.onerror=()=>cb&&cb()}catch(e){cb&&cb()}}
+function phLoad(cb){idbOpen(()=>{if(!idb)return cb&&cb();try{const q=idb.transaction('ph').objectStore('ph').openCursor();q.onsuccess=e=>{const c=e.target.result;if(c){PHO[c.key]=c.value;c.continue()}else cb&&cb()};q.onerror=()=>cb&&cb()}catch(e){cb&&cb()}})}
+function phSet(id,v){PHO[id]=v;try{idb&&idb.transaction('ph','readwrite').objectStore('ph').put(v,id)}catch(e){}}
+function phDel(id){delete PHO[id];try{idb&&idb.transaction('ph','readwrite').objectStore('ph').delete(id)}catch(e){}}
+function pav(p,sq){const d=PHO[p.id];return d?`<span class="av${sq?' sq':''}" style="background:url(${d}) center/cover"></span>`:ava(p.name,pcol(p),sq)}
+$('pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur)return;const id=cur,r=new FileReader();
+  r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);phSet(id,c.toDataURL('image/jpeg',.8));if(cur===id){phdUpd(byId(id));$('phdel').style.display='flex'}render()};im.src=r.result};r.readAsDataURL(f)};
+function phRemove(){if(!cur)return;phDel(cur);phdUpd(byId(cur));$('phdel').style.display='none';render()}
+/* выбор человека с поиском */
+var PK=null;
+const PKT={father:'Папа',mother:'Мама',spouse:'Супруг(а)',me:'Это я'};
+function relTxt(p){const ps=[byId(p.father),byId(p.mother)].filter(Boolean).map(x=>(x.name||'?').split(' ')[0]);return [p.birth&&fmtD(p.birth),ps.length&&('родители: '+ps.join(' и ')),p.project].filter(Boolean).join(' · ')||'—'}
+function pickRows(q){const ids=PK.f==='me'?people.map(p=>p.id):[...$(PK.f).options].map(o=>o.value).filter(Boolean);
+  const L=ids.map(byId).filter(p=>p&&matchP(p,q)).sort(byYear),sh=L.slice(0,80);
+  return '<div class="grp"><div class="rw" onclick="setPick(\'\')"><div class="t" style="color:var(--acc)">Не выбрано</div></div>'+(sh.map(p=>`<div class="rw" onclick="setPick('${p.id}')">${pav(p)}<div class="t">${esc(p.name||'?')}<div class="s">${esc(relTxt(p))}</div></div></div>`).join('')||'<div class="rw"><div class="t s">Никого не нашлось</div></div>')+'</div>'+(L.length>80?`<div class="fn">Показаны первые 80 из ${L.length}. Уточни поиск.</div>`:'')}
+function pickRel(f){PK={f};const el=$('pick');
+  el.innerHTML=`<div class="grab"></div><div class="nav"><span class="nl"><button class="tb" onclick="closePick()">Отмена</button></span><b>${PKT[f]}</b><span class="nr"></span></div><div class="pad" style="margin-bottom:6px"><input class="sf" type="search" id="pq" placeholder="Имя, город, заметки…" oninput="$('pl').innerHTML=pickRows(this.value)"></div><div id="pl">${pickRows('')}</div>`;
+  el.style.display='block';el.scrollTop=0;setTimeout(()=>{try{$('pq').focus()}catch(e){}},50)}
+function closePick(){$('pick').style.display='none';PK=null}
+function setPick(id){const f=PK.f;closePick();if(f==='me'){S.me=id;save();rSettings()}else{$(f).value=id;updRel()}}
+function updRel(){['father','mother','spouse'].forEach(f=>{const p=byId($(f).value);$('v'+f).textContent=p?p.name||'?':'—'})}
+/* родство */
+function ancMap(id){const m=new Map([[id,0]]);let fr=[id];while(fr.length){const nx=[];fr.forEach(x=>{const p=byId(x);if(!p)return;[p.father,p.mother].forEach(q=>{if(q&&byId(q)&&!m.has(q)){m.set(q,m.get(x)+1);nx.push(q)}})});fr=nx}return m}
+function kinBlood(a,b){if(a===b)return null;const A=ancMap(a),B=ancMap(b);let best=null;
+  A.forEach((da,id)=>{if(B.has(id)){const db=B.get(id);if(!best||da+db<best[0]+best[1])best=[da,db]}});
+  if(!best)return null;const da=best[0],db=best[1],g=(byId(b)||{}).gender,sx=(m,f,u)=>g==='м'?m:g==='ж'?f:u;
+  const ord=['','','двоюродн','троюродн','четвероюродн','пятиюродн','шестиюродн'],adj=n=>{const s=ord[n]||((n-1)+'-юродн');return g==='ж'?s+'ая':g==='м'?s+'ый':s+'ый(ая)'};
+  if(da===0)return db===1?sx('сын','дочь','ребёнок'):db===2?sx('внук','внучка','внук(чка)'):db===3?sx('правнук','правнучка','правнук(чка)'):'потомок, '+db+' колен';
+  if(db===0)return da===1?sx('папа','мама','родитель'):da===2?sx('дедушка','бабушка','дедушка или бабушка'):da===3?sx('прадедушка','прабабушка','прадед или прабабушка'):'предок, '+da+' колен';
+  if(da===1&&db===1)return sx('брат','сестра','брат или сестра');
+  if(da===1&&db===2)return sx('племянник','племянница','племянник(ца)');
+  if(da===1&&db===3)return sx('внучатый племянник','внучатая племянница','внучатый племянник(ца)');
+  if(da===2&&db===1)return sx('дядя','тётя','дядя или тётя');
+  if(da===3&&db===1)return sx('двоюродный дедушка','двоюродная бабушка','двоюродный дед или бабушка');
+  if(da===db)return adj(da)+' '+sx('брат','сестра','брат или сестра');
+  if(da===2&&db===3)return sx('двоюродный племянник','двоюродная племянница','двоюродный племянник(ца)');
+  if(da===3&&db===2)return sx('двоюродный дядя','двоюродная тётя','двоюродный дядя или тётя');
+  return 'родственник (общий предок '+da+' и '+db+' колен выше)'}
+const GN={брат:'брата',сестра:'сестры',сын:'сына',дочь:'дочери',внук:'внука',внучка:'внучки',правнук:'правнука',правнучка:'правнучки',папа:'папы',мама:'мамы',дедушка:'дедушки',бабушка:'бабушки',прадедушка:'прадедушки',прабабушка:'прабабушки',племянник:'племянника',племянница:'племянницы',дядя:'дяди',тётя:'тёти'};
+const FEM=new Set(['сестра','дочь','внучка','правнучка','мама','бабушка','прабабушка','племянница','тётя']);
+function genit(l){if(/ или |\(/.test(l))return l;const w=l.split(' '),n=w.pop(),f=FEM.has(n);return w.map(a=>f?a.replace(/ая$/,'ой').replace(/яя$/,'ей'):a.replace(/(ый|ой|ий)$/,'ого')).concat(GN[n]||n).join(' ')}
+function kinPath(a,b){const q=[a],prev={};prev[a]=null;while(q.length){const x=q.shift();if(x===b)break;const p=byId(x);if(!p)continue;
+  [p.father,p.mother,p.spouse,...people.filter(c=>c.father===x||c.mother===x).map(c=>c.id)].forEach(y=>{if(y&&byId(y)&&!(y in prev)){prev[y]=x;q.push(y)}})}
+  if(!(b in prev))return null;const path=[];for(let x=b;x;x=prev[x])path.push(x);return path.reverse()}
+function kinTxt(p){const me=byId(S.me);if(!me)return '';if(p.id===me.id)return 'Это вы';
+  const l=kinBlood(me.id,p.id);if(l)return 'Вам: '+l;
+  if(p.id===me.spouse)return 'Вам: '+(p.gender==='ж'?'жена':p.gender==='м'?'муж':'супруг(а)');
+  const sp=byId(me.spouse);
+  if(sp&&(p.id===sp.father||p.id===sp.mother))return 'Вам: '+(me.gender==='м'?(p.gender==='м'?'тесть':'тёща'):(p.gender==='м'?'свёкор':'свекровь'));
+  if(sp){const l2=kinBlood(sp.id,p.id);if(l2)return 'Вам: '+l2+' '+(me.gender==='м'?'жены':me.gender==='ж'?'мужа':'супруга(и)')}
+  const ps=byId(p.spouse);
+  if(ps&&(ps.father===me.id||ps.mother===me.id))return 'Вам: '+(p.gender==='м'?'зять':'невестка');
+  if(ps){const l3=kinBlood(me.id,ps.id);if(l3)return 'Вам: '+(p.gender==='ж'?'жена':p.gender==='м'?'муж':'супруг(а)')+' '+genit(l3)}
+  return kinPath(me.id,p.id)?'Родство через брак':'Не связаны'}
+var PSK=null;
+function pathSet(foc){if(!S.me||!foc||foc===S.me||!byId(S.me)||!byId(foc))return null;const key=S.me+'|'+foc+'|'+people.length;
+  if(!PSK||PSK.k!==key){const p=kinPath(S.me,foc),n=new Set(p||[]),e=new Set();if(p)for(let i=0;i<p.length-1;i++){e.add(p[i]+'|'+p[i+1]);e.add(p[i+1]+'|'+p[i])}PSK={k:key,nodes:n,edges:e,ok:!!p}}
+  return PSK.ok?PSK:null}
+/* карточка на графе */
+function selNode(id){cur=id;gcardUpd()}
+function gcardUpd(){const g=$('gcard'),p=byId(cur);if(tab!=='graph'||!p||$('panel').style.display==='block'){g.style.display='none';return}
+  const kin=kinTxt(p);
+  g.innerHTML=`<div style="display:flex;align-items:center;gap:10px">${pav(p)}<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name||'?')}</div><div class="s">${esc([p.birth&&(fmtD(p.birth)+(p.death?' – '+fmtD(p.death):'')),kin].filter(Boolean).join(' · ')||'—')}</div></div><button class="btn" style="width:auto;margin:0;padding:10px 16px" onclick="openP('${p.id}')">Открыть</button><button class="tb" onclick="cur=null;gcardUpd()" aria-label="Закрыть">✕</button></div>`;g.style.display='block'}
+function showOnGraph(id){if(gmode==='life')setMode('graph');gp='';go('graph');cur=id;const o=pos[id];if(o){k=Math.max(k,1);tx=cv.clientWidth/2-o.x*k;ty=cv.clientHeight/2-o.y*k}gcardUpd()}
+function setMe(id){S.me=S.me===id?'':id;save();openP(id,true);toast(S.me?'Отношения считаются от этого человека':'Отметка снята')}
+function addChildNow(){$('child').onclick()}
+/* отмена удаления */
+var UNDO=null;
+function snap(){UNDO={p:JSON.stringify(people),q:JSON.stringify(projects),ph:null}}
+function undo(){if(!UNDO)return;people=JSON.parse(UNDO.p).map(mk);projects=JSON.parse(UNDO.q);if(UNDO.ph)Object.keys(UNDO.ph).forEach(i=>phSet(i,UNDO.ph[i]));UNDO=null;gp='';save();alpha=1;$('msg').style.display='none';render()}
+/* копия и даты на главной */
+function bdays(){const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),L=[];
+  people.forEach(p=>{if(p.death)return;const b=bday(p.birth);if(!b)return;let n=new Date(t0.getFullYear(),b.m-1,b.d);if(n<t0)n=new Date(t0.getFullYear()+1,b.m-1,b.d);L.push({p,days:Math.round((n-t0)/864e5),age:n.getFullYear()-b.y})});
+  return L.sort((a,b)=>a.days-b.days)}
+function bdCard(){const L=bdays().filter(x=>x.days<=S.horizon).slice(0,3);if(!L.length)return '';
+  return '<div class="sec" style="margin-top:6px">Ближайшие дни рождения</div><div class="grp">'+L.map(x=>`<div class="rw" onclick="openP('${x.p.id}')">${pav(x.p)}<div class="t">${esc(x.p.name)}<div class="s">исполнится ${x.age}</div></div><span class="v" style="${x.days<8?'color:var(--acc);font-weight:600':''}">${x.days===0?'Сегодня 🎉':x.days===1?'Завтра':'через '+x.days+' дн.'}</span></div>`).join('')+`<div class="rw" onclick="ST='dates';go('stats')"><div class="t" style="color:var(--acc)">Все даты</div>${chev}</div></div>`}
+function bkHTML(){const d=S.lastExp?Math.floor((Date.now()-S.lastExp)/864e5):null;if(people.length<3||(S.snz&&Date.now()<S.snz)||(d!=null&&d<14))return '';
+  return `<div class="grp"><div class="rw" style="cursor:default;align-items:flex-start"><span class="ic" style="background:#FF9500">${svg(I.data,18,2)}</span><div class="t">Резервная копия<div class="s">${d==null?'База ещё не сохранялась в Excel.':'Последний экспорт был '+d+' дн. назад.'} Телефон может потерять данные.</div><div style="display:flex;gap:18px;margin-top:8px"><button class="tb" style="padding:0" onclick="doExport()">Сохранить Excel</button><button class="tb" style="padding:0;color:var(--mut)" onclick="S.snz=Date.now()+3*864e5;save();rFam()">Позже</button></div></div></div></div>`}
+function demoBanner(){return `<div class="grp"><div class="rw" style="cursor:default;align-items:flex-start"><span class="ic" style="background:#8E8E93">${svg(I.info,18,2)}</span><div class="t">Это пример<div class="s">Данные только для знакомства с приложением.</div><div style="display:flex;gap:18px;margin-top:8px"><button class="tb" style="padding:0;color:#FF3B30" onclick="clearDemo()">Очистить пример</button><button class="tb" style="padding:0;color:var(--mut)" onclick="S.demo=0;save();rFam()">Оставить</button></div></div></div></div>`}
+function loadDemo(){people=[
+  {id:1,name:'Иван Петров',gender:'м',birth:'05.03.1950',spouse:2,project:'Петровы',bio:'Родился в Ташкенте. Работал учителем математики.',edu:'Педагогический институт, 1972'},
+  {id:2,name:'Анна Петрова',gender:'ж',birth:'21.12.1952',spouse:1,project:'Петровы'},
+  {id:3,name:'Сергей Петров',gender:'м',birth:'14.12.1975',father:1,mother:2,spouse:5,project:'Петровы'},
+  {id:4,name:'Ольга Лебедева',gender:'ж',birth:'1978',father:1,mother:2,project:'Петровы'},
+  {id:5,name:'Мария Петрова',gender:'ж',birth:'02.02.1977',spouse:3,project:'Смирновы'},
+  {id:6,name:'Егор Петров',gender:'м',birth:'30.12.2005',father:3,mother:5,project:'Петровы'}].map(mk);
+  projects=[{name:'Петровы',color:PAL[0]},{name:'Смирновы',color:PAL[1]}];S.demo=1;pos={};gp='';save();alpha=1;render()}
+function clearDemo(){snap();people=[];projects=[];S.demo=0;pos={};save();render();toast('Пример удалён','Отменить')}
+
+/* ---------- профиль ---------- */
+function fillRel(v){v=v||{father:$('father').value,mother:$('mother').value,spouse:$('spouse').value};const g=$('gender').value;
+  const f=(id,pred)=>{$(id).innerHTML='<option value="">—</option>'+people.filter(p=>p.id!==cur&&pred(p)).map(p=>`<option value="${p.id}">${esc(p.name||'№'+p.id)}</option>`).join('');$(id).value=v[id]};
+  f('father',p=>p.gender!=='ж');f('mother',p=>p.gender!=='м');f('spouse',p=>!g||!p.gender||p.gender!==g);
+  if(v.spouse&&!$('spouse').value)toast('Супруг(а) сброшен: семья — мужчина и женщина')}
+$('gender').onchange=()=>fillRel();
+var EM=false,NEWID=null;
+function compose(p){return (S.nameFmt==='fio'?[p.surname,p.first,p.patr]:[p.first,p.patr,p.surname]).map(x=>String(x||'').trim()).filter(Boolean).join(' ')}
+function splitName(n){const w=String(n||'').trim().split(/\s+/).filter(Boolean);
+  if(S.nameFmt==='fio')return{surname:w[0]||'',first:w[1]||'',patr:w.slice(2).join(' ')};
+  if(w.length<=1)return{surname:'',first:w[0]||'',patr:''};
+  if(w.length===2)return{surname:w[1],first:w[0],patr:''};
+  return{surname:w[w.length-1],first:w[0],patr:w.slice(1,-1).join(' ')}}
+const subL=p=>[p.birth&&(fmtD(p.birth)+(p.death?' – '+fmtD(p.death):'')),p.project,p.city].filter(Boolean).join(' · ');
+function bigAv(p,s){const d=PHO[p.id];return `<span class="av" style="display:inline-flex;width:${s}px;height:${s}px;font-size:${Math.round(s*.36)}px;background:${d?'url('+d+') center/cover':pcol(p)}">${d?'':esc(ini(p.name))}</span>`}
+function phdUpd(p){$('phd').innerHTML=`<div style="text-align:center;padding:2px 16px 10px">${bigAv(p,72)}<div style="font-size:22px;font-weight:700;margin-top:8px">${esc(p.name||'—')}</div><div class="s">${esc(subL(p))}</div></div>`}
+function navUpd(){$('cx').textContent=EM?'Отмена':(PH.length?'‹ Назад':'Закрыть');$('ok').textContent=EM?'Готово':'Изменить'}
+function startEdit(){EM=true;$('pedit').style.display='block';$('pview').style.display='none';navUpd();$('panel').scrollTop=0}
+function readCard(p){const Y=new Date().getFullYear(),by=yr(p.birth),dy=yr(p.death),age=by?(dy?dy-by:Y-by):null,kin=kinTxt(p),tel=p.phone.replace(/[^\d+]/g,'');
+  const row=(t,v)=>v?`<div class="rw" style="cursor:default"><div class="t">${t}</div><span class="v" style="text-align:right">${v}</span></div>`:'';
+  const nmp=(p.surname||p.first||p.patr)?p:splitName(p.name),det=row('Фамилия',esc(nmp.surname||''))+row('Имя',esc(nmp.first||''))+row('Отчество',esc(nmp.patr||''))+row('Рождение',p.birth?esc(fmtD(p.birth))+(age!=null&&!p.death?' · '+age:''):'')+row('Смерть',p.death?esc(fmtD(p.death))+(age!=null?' · прожил(а) '+age:''):'')+row('Город',esc(p.city))+(tel?`<a class="rw" href="tel:${tel}" style="text-decoration:none;color:inherit"><div class="t">Телефон</div><span class="v" style="color:var(--acc)">${esc(p.phone)}</span></a>`:'');
+  const sect=(t,x)=>x?`<div class="sec">${t}</div><div class="grp"><div class="rw" style="cursor:default;white-space:pre-wrap;line-height:1.45;align-items:flex-start">${esc(x)}</div></div>`:'';
+  $('pbody').innerHTML=`<div style="text-align:center;padding:2px 16px 10px">${bigAv(p,96)}<div style="font-size:24px;font-weight:700;margin-top:10px">${esc(p.name||'—')}</div><div class="s">${esc(p.project||'')}</div>${kin?`<div style="margin-top:6px;color:var(--acc);font-weight:600;font-size:15px">${esc(kin)}</div>`:''}</div>
+  <div style="display:flex;gap:8px;padding:0 16px"><button class="btn g" style="margin:0;flex:1" onclick="showOnGraph('${p.id}')">На графе</button><button class="btn g" style="margin:0;flex:1" onclick="setMe('${p.id}')">${S.me===p.id?'Это я ✓':'Это я'}</button></div>
+  ${det?`<div class="grp" style="margin-top:14px">${det}</div>`:''}${sect('Биография',p.bio)}${sect('Образование',p.edu)}${sect('Заметки',p.notes)}`}
+function openP(id,keep){const p=byId(id);if(!p)return;closeS();if(!keep)PH=[];cur=id;delArm=false;EM=false;$('del').textContent='Удалить человека';
+  $('project').innerHTML='<option value="">—</option>'+projects.map(x=>`<option>${esc(x.name)}</option>`).join('');
+  ['gender','birth','death','city','phone','notes','project','bio','edu'].forEach(f=>$(f).value=p[f]);
+  {const nm=(id===NEWID)?{}:(p.surname||p.first||p.patr)?p:splitName(p.name);$('surname').value=nm.surname||'';$('first').value=nm.first||'';$('patr').value=nm.patr||''}
+  fillRel({father:p.father,mother:p.mother,spouse:p.spouse});updRel();phdUpd(p);$('phdel').style.display=PHO[id]?'flex':'none';
+  $('pedit').style.display='none';$('pview').style.display='block';readCard(p);relsHTML(p);navUpd();
+  $('panel').scrollTop=0;$('panel').style.display='block';$('bd').style.display='block';gcardUpd()}
+function closeP(){cur=null;PH=[];NEWID=null;EM=false;$('panel').style.display='none';if($('sheet').style.display!=='block')$('bd').style.display='none';setTimeout(gcardUpd,0)}
+function commit(){if(!EM)return true;const p=byId(cur);if(!p)return false;const old={...p};
+  ['surname','first','patr','gender','birth','death','city','phone','notes','project','bio','edu','father','mother','spouse'].forEach(f=>p[f]=$(f).value.trim());
+  p.name=compose(p)||'Без имени';
+  const err=check(p);if(err){Object.assign(p,old);toast(err);return false}
+  if(old.spouse&&old.spouse!==p.spouse){const o=byId(old.spouse);if(o&&o.spouse===p.id)o.spouse=''}
+  const s=byId(p.spouse);if(s){const s2=byId(s.spouse);if(s2&&s2.id!==p.id&&s2.spouse===s.id)s2.spouse='';s.spouse=p.id}
+  syncProj();save();alpha=1;return true}
+$('ok').onclick=()=>{if(!EM){startEdit();return}if(commit()){NEWID=null;render();openP(cur,true);toast('Сохранено')}};
+function goRel(id){PH.push(cur);openP(id,true)}
+function backP(){if(EM){if(NEWID&&NEWID===cur){const id=NEWID;people=people.filter(p=>p.id!==id);save();closeP();render();return}EM=false;openP(cur,true);return}if(!PH.length){closeP();return}openP(PH.pop(),true)}
+function relsHTML(p){const items=[];
+  const add=(x,role)=>x&&items.push(`<div class="rw" onclick="goRel('${x.id}')">${pav(x)}<div class="t">${esc(x.name||'?')}<div class="s">${role}</div></div>${chev}</div>`);
+  add(byId(p.father),'Папа');add(byId(p.mother),'Мама');
+  const s=byId(p.spouse);add(s,s&&(s.gender==='м'?'Муж':s.gender==='ж'?'Жена':'Супруг(а)'));
+  people.filter(x=>x.id!==p.id&&((p.father&&x.father===p.father)||(p.mother&&x.mother===p.mother))).forEach(x=>add(x,x.gender==='м'?'Брат':x.gender==='ж'?'Сестра':'Брат/сестра'));
+  people.filter(x=>x.father===p.id||x.mother===p.id).forEach(x=>add(x,x.gender==='м'?'Сын':x.gender==='ж'?'Дочь':'Ребёнок'));
+  $('prels').innerHTML=(items.length?'<div class="sec">Родные</div><div class="grp">'+items.join('')+'</div>':'')+'<div class="grp"><div class="rw" onclick="addChildNow()" style="color:var(--acc)">Добавить ребёнка</div></div>'}
+function addPerson(proj){const c=byId(cur),p=mk({id:nextId(),name:'Новый человек',project:proj||gp});people.push(p);ensurePos();
+  if(c){pos[p.id].x=pos[c.id].x+30;pos[p.id].y=pos[c.id].y+30}save();alpha=1;S.demo=0;NEWID=p.id;openP(p.id);startEdit();$('first').focus()}
+$('child').onclick=()=>{if(!commit())return;const par=byId(cur);if(!par)return;const sp=byId(par.spouse);
+  const c=mk({id:nextId(),name:'Ребёнок',project:par.project,
+    father:par.gender==='м'?par.id:sp&&sp.gender==='м'?sp.id:(par.gender!=='ж'?par.id:''),
+    mother:par.gender==='ж'?par.id:sp&&sp.gender==='ж'?sp.id:''});
+  people.push(c);ensurePos();pos[c.id].x=pos[par.id].x+20;pos[c.id].y=pos[par.id].y+40;save();alpha=1;S.demo=0;PH.push(par.id);NEWID=c.id;openP(c.id,true);startEdit();$('first').focus()};
+$('del').onclick=()=>{if(!delArm){delArm=true;$('del').textContent='Точно удалить? Нажми ещё раз';return}
+  const id=cur;snap();UNDO.ph=PHO[id]?{[id]:PHO[id]}:null;phDel(id);people=people.filter(p=>p.id!==id);people.forEach(p=>['father','mother','spouse'].forEach(f=>{if(p[f]===id)p[f]=''}));
+  save();alpha=1;closeP();render();toast('Человек удалён','Отменить')};
+
+/* ---------- Excel ---------- */
+const fixDate=v=>{if(typeof v==='number'&&v>2100){const d=new Date(Math.round((v-25569)*864e5));return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+d.getUTCFullYear()}return v};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!window.XLSX){toast('Библиотека XLSX не загрузилась');return}
+  const r=new FileReader();r.onload=()=>{try{
+    const wb=XLSX.read(r.result,{type:'array'}),rd=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}).slice(1);
+    const PHX={};const list=rd(wb.SheetNames[0]).filter(r=>String(r[1]).trim()||String(r[0]).trim()).map(r=>{const o={};F.forEach((k,i)=>o[k]=(k==='birth'||k==='death')?fixDate(r[i]):r[i]);const q=mk(o);if(q.id&&String(r[F.length]||'').indexOf('data:image')===0)PHX[q.id]=String(r[F.length]);q.surname=String(r[F.length+1]||'').trim();q.first=String(r[F.length+2]||'').trim();q.patr=String(r[F.length+3]||'').trim();if(!q.name)q.name=compose(q);return q});
+    let n=list.reduce((m,p)=>Math.max(m,parseInt(p.id)||0),0);list.forEach(p=>{if(!p.id)p.id=String(++n)});
+    projects=[];const pn=wb.SheetNames.find(x=>x==='Семьи'||x==='Проекты');
+    if(pn)rd(pn).forEach(r=>{if(String(r[0]).trim())projects.push({name:String(r[0]).trim(),color:String(r[1]).trim()||PAL[projects.length%PAL.length]})});
+    snap();UNDO.ph=Object.assign({},PHO);Object.keys(PHO).forEach(phDel);Object.keys(PHX).forEach(i=>phSet(i,PHX[i]));S.demo=0;people=list;syncProj();const bad=sanitize();pos={};gp='';save();alpha=1;render();
+    toast('Загружено: '+people.length+(bad?'. Исправлено неверных связей: '+bad:''),'Отменить')
+  }catch(err){toast('Ошибка чтения файла')}};r.readAsArrayBuffer(f);e.target.value=''};
+function doExport(){if(!window.XLSX){toast('Библиотека XLSX не загрузилась');return}
+  const ws=XLSX.utils.aoa_to_sheet([H,...people.map(p=>[...F.map(f=>p[f]),PHO[p.id]||'',p.surname,p.first,p.patr])]);ws['!cols']=[6,24,6,12,12,10,10,12,16,14,40,16,70,40,12,16,16,16].map(w=>({wch:w}));
+  const wp=XLSX.utils.aoa_to_sheet([['Название','Цвет'],...projects.map(p=>[p.name,p.color])]);wp['!cols']=[{wch:24},{wch:10}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Люди');XLSX.utils.book_append_sheet(wb,wp,'Семьи');S.lastExp=Date.now();save();if(tab==='projects')setTimeout(rFam,400);
+  if(window.Android&&Android.saveXlsx){Android.saveXlsx(XLSX.write(wb,{type:'base64',bookType:'xlsx'}),'family.xlsx');toast('Сохранено в Загрузки')}
+  else{try{const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'}),file=new File([buf],'family.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'Семейное древо'}).catch(function(){});else XLSX.writeFile(wb,'family.xlsx')}catch(e){XLSX.writeFile(wb,'family.xlsx')}}}
+
+/* ---------- свайп вниз закрывает листы ---------- */
+['sheet','panel'].forEach(id=>{const el=$(id);let y0=null;
+  el.addEventListener('touchstart',e=>{y0=(el.scrollTop<=0&&e.target.closest('.grab,.nav'))?e.touches[0].clientY:null},{passive:true});
+  el.addEventListener('touchmove',e=>{if(y0==null)return;const dy=e.touches[0].clientY-y0;if(dy>0)el.style.transform='translateY('+dy+'px)'},{passive:true});
+  el.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;el.style.transform='';y0=null;if(dy>90){if(id==='sheet')closeS();else closeP()}})});
+
+/* ---------- импорт из Obsidian ---------- */
+const MDK=s=>String(s).replace(/_/g,' ').replace(/\s+/g,' ').replace(/\s+$/,'').toLowerCase();
+const MDK2=s=>MDK(s).trim().replace(/^[^\p{L}\p{N}]+/u,'');
+const mdClean=t=>String(t).replace(/_/g,' ').replace(/\s+/g,' ').trim().replace(/^[^\p{L}\p{N}]+/u,'');
+function mdLinks(s){const r=[],re=/\[\[([^\]]+)\]\]/g;let m;while((m=re.exec(s))){const t=m[1].split('|')[0].split('#')[0].replace(/\\$/,'').trim();if(t)r.push(t)}return r}
+function mdDates(v){v=String(v||'').replace(/\*/g,'').trim();if(!v)return{birth:'',death:''};
+  const t=v.match(/\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{3}0\s*-?\s*[ех]|\d{4}/gi)||[];
+  if(/^[-–—]\s*\d/.test(v)&&t.length===1)return{birth:'',death:t[0]};return{birth:t[0]||'',death:t[1]||''}}
+function parseMd(title,txt){
+  txt=txt.replace(/\r/g,'');const fm={};
+  const m0=txt.match(/^---\n([\s\S]*?)\n---\n?/);
+  if(m0){txt=txt.slice(m0[0].length);m0[1].split('\n').forEach(l=>{const q=l.match(/^\s*([^:#]+?)\s*:\s*(.*)$/);if(q)fm[q[1].trim().toLowerCase()]=q[2].replace(/^["']|["']$/g,'').trim()})}
+  const secs=[];let c=null;
+  txt.split('\n').forEach(l=>{const h=l.match(/^#{1,6}\s+(.*)$/);if(h){c={h:h[1].replace(/\*/g,'').trim(),b:[]};secs.push(c)}else{if(!c){c={h:'',b:[]};secs.push(c)}c.b.push(l)}});
+  const P={title,name:'',gender:'',birth:'',death:'',bio:'',edu:'',city:'',phone:'',notes:'',project:'',par:[],sp:[],kids:[],sons:[],dau:[],img:'',has:false};
+  const man=/#\s*мужчин/i.test(txt),wom=/#\s*женщин/i.test(txt);P.gender=man&&!wom?'м':wom&&!man?'ж':'';
+  secs.forEach(s=>{const mm=s.h.match(/^([^:]+?)\s*:\s*(.*)$/),lab=(mm?mm[1]:s.h).trim().toLowerCase(),val=((mm?mm[2]:'')+'\n'+s.b.join('\n')).replace(/\*\*/g,'').trim();
+    if(/^(профиль|линки)$/.test(lab))P.has=true;
+    else if(/^(фио|имя|name)/.test(lab))P.name=val.split('\n')[0].trim();
+    else if(/^(год|даты)/.test(lab)){const d=mdDates(val.split('\n')[0]);P.birth=d.birth;P.death=d.death}
+    else if(/^родител/.test(lab)){P.par.push(...mdLinks(val));P.has=true}
+    else if(/^супруг/.test(lab)){P.sp.push(...mdLinks(val));P.has=true}
+    else if(/^дети/.test(lab)){P.kids.push(...mdLinks(val));P.has=true}
+    else if(/^сын/.test(lab)){P.sons.push(...mdLinks(val));P.has=true}
+    else if(/^доч/.test(lab)){P.dau.push(...mdLinks(val));P.has=true}
+    else if(/^(биограф|bio)/.test(lab))P.bio=val.replace(/!\[\[[^\]]*\]\]/g,'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').trim();
+    else if(/^образов/.test(lab))P.edu=val;
+    else if(/^город/.test(lab))P.city=val.split('\n')[0].trim();
+    else if(/^(телефон|тел)/.test(lab))P.phone=val.split('\n')[0].trim();
+    else if(/^(заметк|примеч)/.test(lab))P.notes=val;
+    else if(/^(теги|tags)/.test(lab)){const t=(val.match(/(?:^|\s)#([\p{L}][\p{L}\d_-]*)/gu)||[]).map(x=>x.trim().slice(1)).filter(x=>!/^(мужчин|женщин)/i.test(x));if(t[0])P.project=t[0]}});
+  const g=s=>/^(м|муж|male|m)/i.test(s)?'м':/^(ж|жен|female|f)/i.test(s)?'ж':'';
+  P.name=P.name||fm['фио']||fm['имя']||fm['name']||'';P.gender=P.gender||g(fm['пол']||fm['gender']||'');
+  if(!P.birth)P.birth=fm['рождение']||fm['дата рождения']||fm['birth']||fm['born']||'';if(!P.death)P.death=fm['смерть']||fm['death']||fm['died']||'';
+  P.city=P.city||fm['город']||fm['city']||'';P.phone=P.phone||fm['телефон']||fm['phone']||'';P.edu=P.edu||fm['образование']||fm['education']||'';P.project=P.project||fm['семья']||fm['family']||'';
+  if(P.gender||Object.keys(fm).length)P.has=true;
+  const im=txt.match(/!\[\[([^\]|#]+)/)||txt.match(/!\[[^\]]*\]\(([^)]+)\)/);if(im){try{P.img=decodeURIComponent(im[1]).split(/[\\/]/).pop().trim().toLowerCase()}catch(e){P.img=im[1].split(/[\\/]/).pop().trim().toLowerCase()}}
+  return P}
+async function unzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf);let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];
+  const dec=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(x){return new TextDecoder('ibm866').decode(b)}};
+  for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const met=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=dec(u8.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
+    if(name.endsWith('/'))continue;const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=u8.subarray(ds,ds+csz);
+    let bytes=null;if(met===0)bytes=data;else if(met===8){try{bytes=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}catch(x){}}
+    if(bytes)out.push({name,bytes})}
+  return out}
+async function thumbBlob(blob){const bm=await createImageBitmap(blob),s=Math.min(bm.width,bm.height),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(bm,(bm.width-s)/2,(bm.height-s)/2,s,s,0,0,160,160);bm.close&&bm.close();return c.toDataURL('image/jpeg',.8)}
+var MDR=null;
+async function mdBuild(files){
+  const ents=[];
+  for(const f of files){const nm=f.webkitRelativePath||f.name;
+    if(/\.zip$/i.test(nm)){(await unzip(await f.arrayBuffer())).forEach(z=>ents.push({name:z.name,bytes:z.bytes}))}else ents.push({name:nm,file:f})}
+  const notes=[],imgs={};
+  for(const e of ents){const base=e.name.split(/[\\/]/).pop(),ext=((base.match(/\.([^.]+)$/)||[])[1]||'').toLowerCase();
+    if(/(^|[\\/])(\.obsidian|__MACOSX)[\\/]/.test(e.name)||base.startsWith('._'))continue;
+    if(ext==='md'||ext==='markdown')notes.push({title:base.replace(/\.[^.]+$/,''),text:e.file?await e.file.text():new TextDecoder().decode(e.bytes)});
+    else if(/^(jpe?g|png|webp|gif)$/.test(ext))imgs[base.toLowerCase()]=e.file||new Blob([e.bytes])}
+  const parsed=notes.map(n=>parseMd(n.title,n.text)),persons=parsed.filter(P=>P.has),skipped=parsed.filter(P=>!P.has).map(P=>P.title);
+  const pp=[],m1=new Map(),m2=new Map(),stubs=new Map();
+  const add=(P,stub)=>{const o={i:pp.length,t:P.title,gender:P.gender||'',name:P.name||mdClean(P.title),birth:P.birth||'',death:P.death||'',bio:P.bio||'',edu:P.edu||'',city:P.city||'',phone:P.phone||'',notes:P.notes||'',project:P.project||'',father:null,mother:null,spouse:null,stub:!!stub,img:P.img||''};pp.push(o);return o};
+  persons.forEach(P=>{const o=add(P);m1.set(MDK(P.title),o);const k2=MDK2(P.title);m2.set(k2,m2.has(k2)?null:o)});
+  const res=(t,g)=>{let o=m1.get(MDK(t));if(!o){const k2=MDK2(t);o=m2.get(k2)||stubs.get(k2);if(!o){o=add({title:t},true);stubs.set(k2,o)}}if(g&&!o.gender)o.gender=g;return o};
+  const pl=[],sl=[];
+  persons.forEach((P,i)=>{const A=pp[i];P.par.forEach(t=>pl.push([A,res(t)]));P.kids.forEach(t=>pl.push([res(t),A]));P.sons.forEach(t=>pl.push([res(t,'м'),A]));P.dau.forEach(t=>pl.push([res(t,'ж'),A]));P.sp.forEach(t=>sl.push([A,res(t)]))});
+  let conflicts=0,uncertain=0,links=0;
+  pl.forEach(([C,P])=>{if(C===P)return;let role=P.gender==='м'?'father':P.gender==='ж'?'mother':null;
+    if(!role){uncertain++;role=!C.father?'father':!C.mother?'mother':null;if(!role)return}
+    if(!C[role]){C[role]=P;links++}else if(C[role]!==P)conflicts++});
+  let pairs=0;sl.forEach(([A,B])=>{if(A===B)return;if(!A.gender&&B.gender)A.gender=B.gender==='м'?'ж':'м';if(!B.gender&&A.gender)B.gender=A.gender==='м'?'ж':'м';
+    if(!A.spouse&&!B.spouse){A.spouse=B;B.spouse=A;pairs++}});
+  const photos={};let np=0;
+  for(const o of pp){if(o.img&&imgs[o.img]){try{photos[o.i]=await thumbBlob(imgs[o.img]);np++}catch(e){}}}
+  return{pp,photos,stats:{files:notes.length,people:persons.length,total:pp.length,stubs:pp.length-persons.length,links,pairs,conflicts,uncertain,nogender:pp.filter(o=>!o.gender).length,skipped,photos:np}}}
+function mdPreview(R){const s=R.stats,row=(t,v)=>`<div class="rw" style="cursor:default"><div class="t">${t}</div><span class="v">${v}</span></div>`;
+  const have=people.length>0;
+  openS(nav('Импорт из Obsidian','','Отмена')+`<div class="grp">${row('Найдено заметок',s.files)}${row('Из них людей',s.people)}${row('Добавлено по ссылкам (без своей заметки)',s.stubs)}${row('Всего людей',s.total)}${row('Связей родитель–ребёнок',s.links)}${row('Супружеских пар',s.pairs)}${s.photos?row('Фото',s.photos):''}${s.nogender?row('Пол не определён',s.nogender):''}${s.uncertain?row('Родитель без пола (угадано)',s.uncertain):''}${s.conflicts?row('Лишние родители (пропущены)',s.conflicts):''}${s.skipped.length?row('Пропущено (не люди)',s.skipped.length):''}</div>
+  ${s.skipped.length?`<div class="fn">Пропущены: ${esc(s.skipped.slice(0,6).join(', '))}${s.skipped.length>6?'…':''}</div>`:''}
+  <div class="pad" style="margin-top:12px">${have?`<button class="btn" onclick="mdCommit('replace')">Заменить базу (${s.total})</button><button class="btn g" onclick="mdCommit('add')">Добавить к существующим</button>`:`<button class="btn" onclick="mdCommit('replace')">Загрузить ${s.total} чел.</button>`}</div>
+  <div class="fn">Удаление и замену можно отменить кнопкой внизу экрана. При «Добавить» повторы по имени не склеиваются.</div>`)}
+function mdCommit(mode){const R=MDR;if(!R)return;snap();UNDO.ph=Object.assign({},PHO);
+  let base=1;if(mode==='add')base=parseInt(nextId())||1;else{Object.keys(PHO).forEach(phDel);people=[];projects=[]}
+  const id=o=>o?String(base+o.i):'';
+  const add=R.pp.map(o=>mk({id:id(o),name:o.name,gender:o.gender,birth:o.birth,death:o.death,father:id(o.father),mother:id(o.mother),spouse:id(o.spouse),city:o.city,phone:o.phone,notes:o.notes,project:o.project,bio:o.bio,edu:o.edu}));
+  people=people.concat(add);Object.keys(R.photos).forEach(i=>phSet(String(base+Number(i)),R.photos[i]));
+  syncProj();sanitize();S.demo=0;pos={};gp='';save();alpha=1;MDR=null;closeS();render();toast('Импортировано: '+add.length+' чел.','Отменить')}
+async function mdStart(list){if(!list.length)return;toast('Читаю файлы…');try{MDR=await mdBuild(list);$('msg').style.display='none';if(!MDR.stats.total){toast('Людей в файлах не найдено');return}mdPreview(MDR)}catch(e){toast('Не удалось прочитать файлы')}}
+$('mdfile').onchange=e=>{const l=[...e.target.files];e.target.value='';mdStart(l)};
+$('mddir').onchange=e=>{const l=[...e.target.files];e.target.value='';mdStart(l)};
+
+/* ---------- PWA ---------- */
+try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+/* ---------- старт ---------- */
+load();applyTheme();ensurePos();go('projects');phLoad(()=>render());
+tx=innerWidth/2;ty=innerHeight/2.2;draw();
+</script>
+</body>
+</html>
